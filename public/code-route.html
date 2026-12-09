@@ -31,6 +31,7 @@
   .topbtn{background:rgba(0,0,0,.25);border:none;color:#fff;border-radius:6px;font-size:14px;padding:3px 7px;cursor:pointer;}
   #topbtns{position:absolute;top:4px;left:7px;display:flex;gap:4px;}
   #btnPhares.on{background:#fbc02d;color:#111;}
+  #btnEssuie.on{background:#4fc3f7;color:#111;}
   #cadre{position:relative;width:100%;max-width:470px;}
   canvas#jeu{display:block;width:100%;border-radius:10px;background:#111;}
   .pan{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.8);border-radius:10px;padding:12px;}
@@ -74,7 +75,7 @@
   <h1>🚗 محاكي قانون السير — مشاهد متكاملة</h1>
 
   <div id="permis">
-    <div id="topbtns"><button class="topbtn" id="btnSon">🔊</button><button class="topbtn" id="btnPhares">💡</button></div>
+    <div id="topbtns"><button class="topbtn" id="btnSon">🔊</button><button class="topbtn" id="btnPhares">💡</button><button class="topbtn" id="btnEssuie">🧹</button></div>
     <div style="text-align:center;min-width:54px"><div class="pts" id="pts">12</div><div class="ptslab">نقطة</div></div>
     <div class="sep"></div><div id="pips"></div><div class="sep"></div>
     <div class="info">الرصيد: <b id="argent">500</b> €<br>المخالفات: <b id="nconf">0</b></div>
@@ -164,6 +165,7 @@
         route:0, dist:0, objets:[], prochain:0.9, prochainV:0.6,
         zi:0, zoneReste:ZONES[0].long, amb:"jour", decor:"ville", courbeMode:0, courbe:0,
         obscurite:0, obscCible:0, darkT:0, banniere:0, particules:[], pietT:0, trainT:0,
+        essuie:false, essuieT:0, virageHit:false,
         pause:true, fin:false };
     appliquerZone(0,true);
     for(let i=0;i<80;i++) S.particules.push({x:Math.random()*W,y:Math.random()*CAPOT,v:1,r:1+Math.random()*2});
@@ -177,6 +179,7 @@
     feu:{t:"تجاوز الإشارة الحمراء 🚦",x:"الضوء الأحمر يعني التوقّف الإجباريّ التامّ. تجاوزه من أخطر المخالفات ويعرّض الأرواح للخطر.",p:4,a:135},
     stop:{t:"عدم التوقّف عند « STOP » 🛑",x:"تفرض إشارة «قف» التوقّف التامّ والتأكّد من خلوّ الطريق قبل الانطلاق.",p:4,a:135},
     vitesse:{t:"تجاوز السرعة القصوى 🏎️",x:"تجاوزتَ الحدّ المسموح به في هذه المنطقة. أنزِل مؤشّر السرعة لتبقى ضمن الحدّ.",p:2,a:135},
+    virage:{t:"سرعة مفرطة في منعطف 🌀",x:"خفّف السرعة قبل الدخول في المنعطف؛ السرعة العالية تدفع السيّارة إلى خارج الطريق وتفقدك السيطرة.",p:3,a:135},
     pieton:{t:"عدم إعطاء الأولويّة للمشاة 🚶",x:"للمشاة الأولويّة عند ممرّ العبور؛ يجب التوقّف وتركهم يعبرون بأمان.",p:6,a:135},
     priorite:{t:"عدم احترام الأولويّة ⚠️",x:"عند تقاطع فرعيّ يجب احترام إشارة الأولويّة أو أولويّة اليمين؛ أبطئ وتأكّد قبل العبور.",p:4,a:135},
     ceinture:{t:"القيادة دون حزام الأمان 🔒",x:"حزام الأمان إجباريّ قبل الانطلاق؛ يقي من الإصابات الخطيرة عند الاصطدام.",p:3,a:135},
@@ -242,6 +245,7 @@
       if(o.cat==="carrefour"){ carrefour(o); return; }
       if(o.cat==="sncf"){ passageSncf(o); return; }
       if(o.cat==="panneau"){ const p=proj(o.d,1.08),s=p.s,hy=p.y-46*s; poteau(p.x,p.y,hy,s); panneau(o.sub,p.x,hy,s); return; }
+      if(o.cat==="feu"||o.cat==="stop") ligneArret(o.d);
       const p=proj(o.d,1.08), s=p.s, hy=p.y-46*s; poteau(p.x,p.y,hy,s);
       if(o.cat==="feu")   signalFeu(p.x,hy,s,o.rouge);
       if(o.cat==="stop")  signalStop(p.x,hy,s);
@@ -249,7 +253,10 @@
     });
 
     if(S.amb==="neige") neige(); else if(S.amb==="pluie") pluie(); else if(S.amb==="brouillard") brouillard();
-    obscurite(); cockpit(); banniere();
+    obscurite();
+    if(Math.abs(S.courbe)>0.25 && S.vitesse>Math.max(35,110-Math.abs(S.courbe)*150) && !S.pause){
+      ctx.fillStyle="#ffca28"; ctx.font=FONT(14,true); ctx.textAlign="center"; ctx.fillText("⚠️ منعطف — خفّف السرعة",W/2,HORIZON+56); }
+    essuieGlace(); cockpit(); banniere();
   }
 
   function decorBord(C){
@@ -271,6 +278,17 @@
     for(let k=0;k<8;k++){ let d=((k/8)+(S.route%1))%1; const p=proj(d,0); ctx.fillStyle="#fff59d"; ctx.globalAlpha=0.8; ctx.fillRect(p.x-6*p.s,p.y-2*p.s,12*p.s,3*p.s); ctx.globalAlpha=1; } }
 
   function poteau(x,yb,hy,s){ ctx.fillStyle="#9aa3b2"; ctx.fillRect(x-1.5*s,hy,3*s,yb-hy); }
+  function ligneArret(d){ const pl=proj(d,-0.95),pr=proj(d,0.95),p=proj(d,0); ctx.strokeStyle="#f5f5f5"; ctx.lineWidth=Math.max(2,p.s*7);
+    ctx.beginPath(); ctx.moveTo(pl.x,pl.y); ctx.lineTo(pr.x,pr.y); ctx.stroke(); }
+  function essuieGlace(){
+    if(S.essuie){ const ph=Math.sin(S.essuieT*3.2), base=CAPOT-2, len=(CAPOT-HORIZON-20)*0.8;
+      [[-1,W*0.34],[1,W*0.66]].forEach(([dir,px])=>{ const ang=(-Math.PI/2)+dir*0.55*ph;
+        const tx=px+Math.cos(ang)*len, ty=base+Math.sin(ang)*len;
+        ctx.strokeStyle="rgba(22,25,31,0.8)"; ctx.lineWidth=5; ctx.lineCap="round"; ctx.beginPath(); ctx.moveTo(px,base); ctx.lineTo(tx,ty); ctx.stroke();
+        ctx.strokeStyle="rgba(70,76,88,0.7)"; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(px,base); ctx.lineTo(tx,ty); ctx.stroke(); ctx.lineCap="butt"; });
+    } else if(S.amb==="pluie"||S.amb==="neige"){ ctx.fillStyle="rgba(205,218,232,0.16)";
+      for(let i=0;i<46;i++){ const gx=(i*97%W), gy=((i*53)%(CAPOT-16)); ctx.beginPath(); ctx.arc(gx,gy,2.1,0,7); ctx.fill(); } }
+  }
   function cercleRouge(x,y,s){ ctx.fillStyle="#fff"; ctx.beginPath(); ctx.arc(x,y,15*s,0,7); ctx.fill(); ctx.strokeStyle="#d32f2f"; ctx.lineWidth=4*s; ctx.beginPath(); ctx.arc(x,y,13*s,0,7); ctx.stroke(); }
   function signalFeu(x,y,s,rouge){ ctx.fillStyle="#1b1b1b"; rr(x-9*s,y-22*s,18*s,44*s,4*s); ctx.fill();
     const lamp=(cy,col,on)=>{ ctx.fillStyle=on?col:"#30343a"; ctx.beginPath(); ctx.arc(x,cy,5.5*s,0,7); ctx.fill(); if(on){ctx.shadowColor=col;ctx.shadowBlur=10*s;ctx.fill();ctx.shadowBlur=0;} };
@@ -391,12 +409,21 @@
              else if(S.vitesse>S.consigne) S.vitesse=Math.max(S.consigne,S.vitesse-30*dt); }
       if(!S.steerActif) S.braquage*=Math.pow(0.02,dt);
       const sf=Math.min(1,S.vitesse/16); S.x=Math.max(-1,Math.min(1,S.x+S.braquage*0.9*sf*dt));
+      // منعطف يفرض الإبطاء (قوة الطرد المركزي)
+      const sharp=Math.abs(S.courbe);
+      if(sharp>0.2 && S.vitesse>(Math.max(35,110-sharp*150))){
+        const vsafe=Math.max(35,110-sharp*150);
+        S.x += (-Math.sign(S.courbe))*(S.vitesse-vsafe)*0.02*dt; S.x=Math.max(-1,Math.min(1,S.x));
+        if(Math.abs(S.x)>0.96 && !S.virageHit){ S.virageHit=true; sanction("virage"); S.vitesse=Math.max(20,S.vitesse*0.55); S.consigne=Math.min(S.consigne,S.vitesse); }
+      }
+      if(Math.abs(S.x)<0.9) S.virageHit=false;
+      if(S.essuie) S.essuieT+=dt;
       const ni=laneIdx(S.x);
       if(ni!==S.laneIdx){ const dir=ni>S.laneIdx?1:-1; const ok=dir>0?S.clingD:S.clingG; S.laneIdx=ni;
         if(!ok) sanction("cling"); else { S.clingG=S.clingD=false; Son.clignotant(false); majStalk(false,false); } }
 
-      const pas=S.vitesse*dt*0.016;
-      S.route+=S.vitesse*dt*0.4; S.clingT+=dt; S.pietT+=dt; S.trainT+=dt; S.dist+=pas;
+      const pas=S.vitesse*dt*0.006;
+      S.route+=S.vitesse*dt*0.16; S.clingT+=dt; S.pietT+=dt; S.trainT+=dt; S.dist+=pas;
       let cc=S.courbeMode==="sin"?Math.sin(S.dist*0.35)*0.45:0; S.courbe+=(cc-S.courbe)*Math.min(1,dt*1.5);
       S.obscurite+=(S.obscCible-S.obscurite)*Math.min(1,dt*1.2);
       if(S.obscurite>0.35 && !S.phares && S.vitesse>6){ S.darkT+=dt; if(S.darkT>4){ S.darkT=0; sanction("phares"); } } else S.darkT=0;
@@ -407,7 +434,7 @@
       S.prochain-=pas; if(S.prochain<=0){ spawnObjet(); S.prochain=0.9+Math.random()*0.8; }
       S.prochainV-=pas; if(S.prochainV<=0){ const v=newVoiture(); if(v)S.objets.push(v); S.prochainV=0.5+Math.random()*0.7; }
 
-      S.objets.forEach(o=>{ if(o.cat==="voiture") o.d-=(S.vitesse-o.vit)*dt*0.012; else o.d-=pas; });
+      S.objets.forEach(o=>{ if(o.cat==="voiture") o.d-=(S.vitesse-o.vit)*dt*0.006; else o.d-=pas; });
       S.objets.forEach(o=>{ if(o.traite)return;
         if(o.cat==="voiture"){ if(o.d<=0.06 && Math.abs(S.x-VOIES[o.voie])<0.34 && S.vitesse>o.vit+4){ o.traite=true; o.d=-1; sanction("accident"); S.vitesse=Math.max(10,o.vit); S.consigne=Math.min(S.consigne,S.vitesse);} }
         else if(o.d<=0.07){
@@ -473,11 +500,12 @@
 
   function togglePhares(){ S.phares=!S.phares; el("btnPhares").classList.toggle("on",S.phares); }
   el("btnPhares").addEventListener("click",togglePhares);
+  el("btnEssuie").addEventListener("click",()=>{ S.essuie=!S.essuie; el("btnEssuie").classList.toggle("on",S.essuie); });
   el("btnSon").addEventListener("click",()=>{ el("btnSon").textContent=Son.mute()?"🔊":"🔇"; });
   el("btnCeinture").addEventListener("click",()=>{ Son.init(); S.ceinture=true; el("e1").innerHTML='1 — <span class="ok">تمّ ربط الحزام ✔</span>'; el("btnCeinture").disabled=true; el("btnMoteur").disabled=false; el("btnMoteur").classList.remove("sec"); });
   el("btnMoteur").addEventListener("click",()=>{ if(!S.ceinture){ sanction("ceinture"); return; } Son.moteur(); el("e2").innerHTML='2 — <span class="ok">المحرّك يعمل ✔</span>'; el("panStart").classList.remove("on"); S.pause=false; S.banniere=3.2; });
   el("btnRejouer").addEventListener("click",()=>{ el("panFin").classList.remove("on"); demarrer(); el("panStart").classList.add("on"); el("btnCeinture").disabled=false; el("btnMoteur").disabled=true; el("btnMoteur").classList.add("sec");
-    el("e1").textContent="1 — اربط حزام الأمان 🔒"; el("e2").textContent="2 — شغّل المحرّك 🔑"; el("btnPhares").classList.remove("on"); majStalk(false,false); });
+    el("e1").textContent="1 — اربط حزام الأمان 🔒"; el("e2").textContent="2 — شغّل المحرّك 🔑"; el("btnPhares").classList.remove("on"); el("btnEssuie").classList.remove("on"); majStalk(false,false); });
 
   function demarrer(){ initState(); majUI(); majStalk(false,false); majThrottle(); }
   demarrer(); requestAnimationFrame(loop);
