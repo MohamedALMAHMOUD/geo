@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>لعبة تعلم قانون السير</title>
+<!--
+  لعبة تعليمية لتطبيق قواعد قانون السير.
+  مستقلة تماما: لا تتصل بأي خادم، ولا تجمع أي بيانات، ولا تستعمل الموقع الجغرافي.
+  كل شيء يعمل داخل المتصفح.
+-->
+<style>
+  :root{
+    --vert:#2e7d32; --rouge:#c62828; --jaune:#f9a825;
+    --bleu:#1565c0; --fonce:#1b1b1f; --clair:#f4f6f8;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; font-family:"Segoe UI","Tahoma",sans-serif;
+    background:var(--fonce); color:var(--clair);
+    display:flex; flex-direction:column; align-items:center;
+    min-height:100vh; padding:12px;
+  }
+  h1{font-size:20px; margin:6px 0 2px;}
+  .sous{font-size:13px; opacity:.75; margin:0 0 10px;}
+
+  #tableau{
+    display:flex; gap:10px; flex-wrap:wrap; justify-content:center;
+    margin-bottom:8px; width:100%; max-width:440px;
+  }
+  .carte{
+    background:#26262c; border-radius:10px; padding:8px 12px;
+    text-align:center; flex:1; min-width:90px;
+  }
+  .carte .val{font-size:20px; font-weight:bold;}
+  .carte .lab{font-size:12px; opacity:.7;}
+  #credit .val{color:var(--vert);}
+  #vitesse .val{color:var(--jaune);}
+
+  #cadre{position:relative; width:100%; max-width:440px;}
+  canvas{
+    background:#3a3a40; border-radius:12px; width:100%;
+    display:block; touch-action:none;
+  }
+
+  /* panneau du policier */
+  #police{
+    position:absolute; inset:0; display:none;
+    background:rgba(0,0,0,.72); border-radius:12px;
+    align-items:center; justify-content:center; padding:14px;
+  }
+  #police.ouvert{display:flex;}
+  .bulle{
+    background:#fff; color:#1b1b1f; border-radius:14px;
+    padding:16px; max-width:330px; width:100%; text-align:center;
+    box-shadow:0 10px 30px rgba(0,0,0,.4);
+  }
+  .bulle .flic{font-size:46px;}
+  .bulle h2{color:var(--rouge); margin:6px 0; font-size:18px;}
+  .bulle p{font-size:14px; line-height:1.6; margin:8px 0;}
+  .amende{
+    background:#ffebee; color:var(--rouge); font-weight:bold;
+    border-radius:8px; padding:8px; margin:10px 0; font-size:16px;
+  }
+  .bulle button{
+    background:var(--bleu); color:#fff; border:none; border-radius:8px;
+    padding:10px 20px; font-size:15px; cursor:pointer; margin-top:4px;
+  }
+
+  #commandes{
+    display:grid; grid-template-columns:repeat(3,60px);
+    grid-template-rows:repeat(2,60px); gap:8px; margin-top:12px;
+  }
+  #commandes button{
+    background:#2c2c33; color:#fff; border:1px solid #444;
+    border-radius:10px; font-size:22px; cursor:pointer;
+  }
+  #commandes button:active{background:var(--bleu);}
+  .haut{grid-column:2; grid-row:1;}
+  .gauche{grid-column:3; grid-row:2;}
+  .bas{grid-column:2; grid-row:2;}
+  .droite{grid-column:1; grid-row:2;}
+
+  #aide{font-size:12px; opacity:.7; margin-top:10px; max-width:440px; text-align:center;}
+  #rejouer{
+    display:none; margin-top:10px; background:var(--vert); color:#fff;
+    border:none; border-radius:8px; padding:12px 24px; font-size:16px; cursor:pointer;
+  }
+</style>
+</head>
+<body>
+
+  <h1>🚗 لعبة تعلّم قانون السير</h1>
+  <p class="sous">قُد السيارة واحترم القواعد — عند كل مخالفة يوقفك الشرطي ويشرح لك الخطأ والغرامة</p>
+
+  <div id="tableau">
+    <div class="carte" id="credit"><div class="val">500</div><div class="lab">الرصيد (درهم)</div></div>
+    <div class="carte" id="vitesse"><div class="val">0</div><div class="lab">السرعة (كم/س)</div></div>
+    <div class="carte" id="nconf"><div class="val">0</div><div class="lab">المخالفات</div></div>
+  </div>
+
+  <div id="cadre">
+    <canvas id="jeu" width="400" height="520"></canvas>
+    <div id="police">
+      <div class="bulle">
+        <div class="flic">👮</div>
+        <h2 id="p-titre"></h2>
+        <p id="p-texte"></p>
+        <div class="amende" id="p-amende"></div>
+        <button id="p-ok">فهمت، أكمل القيادة</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="commandes">
+    <button class="haut" data-dir="haut">▲</button>
+    <button class="gauche" data-dir="gauche">◀</button>
+    <button class="bas" data-dir="bas">▼</button>
+    <button class="droite" data-dir="droite">▶</button>
+  </div>
+
+  <button id="rejouer">▶️ إعادة اللعب</button>
+
+  <p id="aide">التحكم: الأسهم على لوحة المفاتيح أو الأزرار بالأسفل. ▲ تسريع · ▼ تبطئة/توقف · ◀ ▶ تغيير المسار.</p>
+
+<script>
+(function(){
+  "use strict";
+
+  const cv = document.getElementById("jeu");
+  const ctx = cv.getContext("2d");
+  const W = cv.width, H = cv.height;
+
+  // --- واجهة ---
+  const elCredit  = document.querySelector("#credit .val");
+  const elVitesse = document.querySelector("#vitesse .val");
+  const elConf    = document.querySelector("#nconf .val");
+  const panPolice = document.getElementById("police");
+  const pTitre    = document.getElementById("p-titre");
+  const pTexte    = document.getElementById("p-texte");
+  const pAmende   = document.getElementById("p-amende");
+  const btnOk     = document.getElementById("p-ok");
+  const btnRejouer= document.getElementById("rejouer");
+
+  // --- حالة اللعبة ---
+  let etat;
+  function initEtat(){
+    etat = {
+      credit: 500,
+      infractions: 0,
+      voiture: { x: W/2, lane: 1, vitesse: 0, vmax: 140 },
+      limite: 60,              // السرعة القصوى الحالية
+      defilement: 0,           // لتحريك الطريق
+      objets: [],              // عناصر على الطريق
+      prochain: 0,             // متى يظهر عنصر جديد
+      ceinture: false,         // لم تُربط بعد
+      enPause: false,
+      termine: false,
+      distance: 0
+    };
+  }
+
+  const LANES = [W*0.3, W*0.5, W*0.7]; // 3 مسارات
+
+  // أنواع العناصر على الطريق
+  // feu (أحمر/أخضر), stop, radar (منطقة سرعة), pieton (راجل), tel (نداء هاتف)
+
+  function nouvelObjet(){
+    const types = ["feu","stop","radar","pieton","tel"];
+    const t = types[Math.floor(Math.random()*types.length)];
+    const o = { type:t, y:-60, traite:false, lane:Math.floor(Math.random()*3) };
+    if (t==="feu")  o.rouge = Math.random() < 0.6;      // غالبا أحمر
+    if (t==="radar")o.nouvelleLimite = [40,60,80][Math.floor(Math.random()*3)];
+    return o;
+  }
+
+  // --- قاموس المخالفات ---
+  const REGLES = {
+    feu: {
+      titre:"تجاوز الضوء الأحمر 🚦",
+      texte:"الضوء الأحمر يعني التوقف الإجباري التام. تجاوزه خطر كبير قد يسبب حوادث خطيرة عند التقاطعات.",
+      amende:120
+    },
+    stop: {
+      titre:"عدم التوقف عند علامة « قف » 🛑",
+      texte:"علامة « قف » تفرض التوقف الكامل والتأكد من خلو الطريق قبل الانطلاق، حتى لو بدا الطريق فارغا.",
+      amende:80
+    },
+    vitesse: {
+      titre:"تجاوز السرعة القصوى 🏎️",
+      texte:"تجاوزت السرعة المسموح بها في هذه المنطقة. السرعة الزائدة تقلّل زمن رد الفعل وتزيد مسافة التوقف.",
+      amende:100
+    },
+    pieton: {
+      titre:"عدم احترام الراجل 🚶",
+      texte:"الأولوية للراجل عند ممر العبور. يجب التوقف وتركه يعبر بأمان.",
+      amende:150
+    },
+    tel: {
+      titre:"استعمال الهاتف أثناء القيادة 📱",
+      texte:"ممنوع استعمال الهاتف باليد أثناء القيادة؛ فهو يشتّت الانتباه ويضاعف خطر الحوادث.",
+      amende:70
+    },
+    ceinture: {
+      titre:"القيادة بدون حزام الأمان 🔒",
+      texte:"حزام الأمان إجباري قبل الانطلاق. انطلقت دون ربطه! إنه يقيك من الإصابات الخطيرة عند الاصطدام.",
+      amende:50
+    }
+  };
+
+  // --- رسم ---
+  function dessiner(){
+    ctx.clearRect(0,0,W,H);
+    // الطريق
+    ctx.fillStyle = "#4a4a52";
+    ctx.fillRect(W*0.2,0,W*0.6,H);
+    // خطوط المسار
+    ctx.strokeStyle = "#f4d03f";
+    ctx.lineWidth = 3;
+    ctx.setLineDash([22,22]);
+    for(let i=1;i<3;i++){
+      const x = W*0.2 + (W*0.6)*(i/3);
+      ctx.beginPath();
+      ctx.lineTo(x, (etat.defilement%44)-44);
+      ctx.moveTo(x, -44+(etat.defilement%44));
+      ctx.lineTo(x, H);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+
+    // العناصر
+    etat.objets.forEach(o=>{
+      const x = LANES[o.lane];
+      if(o.type==="feu"){
+        ctx.fillStyle="#111"; roundRect(x-14,o.y-34,28,46,5); ctx.fill();
+        ctx.fillStyle = o.rouge ? "#e53935" : "#2e7d32";
+        ctx.beginPath(); ctx.arc(x,o.y-12,10,0,7); ctx.fill();
+      } else if(o.type==="stop"){
+        ctx.fillStyle="#c62828"; octogone(x,o.y,18); ctx.fill();
+        ctx.fillStyle="#fff"; ctx.font="bold 13px sans-serif";
+        ctx.textAlign="center"; ctx.fillText("قف",x,o.y+5);
+      } else if(o.type==="radar"){
+        ctx.fillStyle="#1565c0"; roundRect(x-20,o.y-16,40,32,6); ctx.fill();
+        ctx.fillStyle="#fff"; ctx.font="bold 15px sans-serif";
+        ctx.textAlign="center"; ctx.fillText(o.nouvelleLimite,x,o.y+5);
+      } else if(o.type==="pieton"){
+        ctx.fillStyle="#fff";
+        for(let i=-2;i<=2;i++) ctx.fillRect(W*0.2+6, o.y+i*10, W*0.6-12, 5);
+        ctx.font="22px sans-serif"; ctx.textAlign="center";
+        ctx.fillText("🚶", x, o.y+8);
+      } else if(o.type==="tel"){
+        ctx.font="24px sans-serif"; ctx.textAlign="center";
+        ctx.fillText("📱", x, o.y+8);
+      }
+    });
+
+    // السيارة
+    const v = etat.voiture;
+    ctx.save();
+    ctx.translate(v.x, H-80);
+    ctx.font="40px sans-serif"; ctx.textAlign="center";
+    ctx.fillText("🚗", 0, 14);
+    ctx.restore();
+  }
+
+  function roundRect(x,y,w,h,r){
+    ctx.beginPath();
+    ctx.moveTo(x+r,y);
+    ctx.arcTo(x+w,y,x+w,y+h,r);
+    ctx.arcTo(x+w,y+h,x,y+h,r);
+    ctx.arcTo(x,y+h,x,y,r);
+    ctx.arcTo(x,y,x+w,y,r);
+    ctx.closePath();
+  }
+  function octogone(cx,cy,r){
+    ctx.beginPath();
+    for(let i=0;i<8;i++){
+      const a = Math.PI/8 + i*Math.PI/4;
+      const px=cx+r*Math.cos(a), py=cy+r*Math.sin(a);
+      i? ctx.lineTo(px,py) : ctx.moveTo(px,py);
+    }
+    ctx.closePath();
+  }
+
+  // --- منطق اللعبة ---
+  function arreter(cleReg){
+    const r = REGLES[cleReg];
+    etat.infractions++;
+    etat.credit = Math.max(0, etat.credit - r.amende);
+    etat.enPause = true;
+    pTitre.textContent = r.titre;
+    pTexte.textContent = r.texte;
+    pAmende.textContent = "الغرامة: " + r.amende + " درهم  •  الرصيد الجديد: " + etat.credit + " درهم";
+    panPolice.classList.add("ouvert");
+    majTableau();
+    if(etat.credit<=0){ btnOk.textContent="انتهت اللعبة — عرض النتيجة"; }
+  }
+
+  btnOk.addEventListener("click", ()=>{
+    panPolice.classList.remove("ouvert");
+    etat.enPause = false;
+    if(etat.credit<=0) finPartie();
+  });
+
+  function finPartie(){
+    etat.termine = true;
+    btnRejouer.style.display="inline-block";
+  }
+
+  function majTableau(){
+    elCredit.textContent  = etat.credit;
+    elVitesse.textContent = Math.round(etat.voiture.vitesse);
+    elConf.textContent    = etat.infractions;
+    elCredit.style.color = etat.credit<150 ? "#e53935" : "#66bb6a";
+    elVitesse.style.color = etat.voiture.vitesse>etat.limite ? "#e53935" : "#f9a825";
+  }
+
+  // --- الحلقة الرئيسية ---
+  let dernier=0;
+  function boucle(t){
+    const dt = Math.min((t-dernier)/1000, 0.05); dernier=t;
+    if(!etat.termine && !etat.enPause){
+      const v = etat.voiture;
+      // تحريك
+      const facteur = v.vitesse*0.9;
+      etat.defilement += facteur*dt;
+      etat.distance   += facteur*dt;
+
+      // ظهور عناصر جديدة
+      etat.prochain -= facteur*dt;
+      if(etat.prochain<=0){
+        etat.objets.push(nouvelObjet());
+        etat.prochain = 180 + Math.random()*120;
+      }
+
+      // تحديث العناصر
+      etat.objets.forEach(o=>{ o.y += facteur*dt; });
+
+      // كشف المخالفات عند مرور العنصر بمستوى السيارة
+      const zoneY = H-80;
+      etat.objets.forEach(o=>{
+        if(o.traite) return;
+        if(o.y >= zoneY-18 && o.y <= zoneY+18){
+          const memeMsar = Math.abs(LANES[o.lane]-v.x) < 60;
+          if(o.type==="radar"){
+            o.traite=true; etat.limite=o.nouvelleLimite; // تحديث الحد
+          } else if(o.type==="feu" && o.rouge && memeMsar){
+            if(v.vitesse>5){ o.traite=true; arreter("feu"); }
+            else o.traite=true;
+          } else if(o.type==="stop" && memeMsar){
+            if(v.vitesse>5){ o.traite=true; arreter("stop"); }
+            else o.traite=true;
+          } else if(o.type==="pieton" && memeMsar){
+            if(v.vitesse>5){ o.traite=true; arreter("pieton"); }
+            else o.traite=true;
+          } else if(o.type==="tel" && memeMsar){
+            o.traite=true; arreter("tel"); // لمس الهاتف = مخالفة
+          }
+        }
+      });
+
+      // مخالفة السرعة (تُفحص بين الحين والآخر)
+      if(v.vitesse > etat.limite+5 && Math.random() < 0.004){
+        arreter("vitesse");
+      }
+
+      // حذف ما خرج من الشاشة
+      etat.objets = etat.objets.filter(o=>o.y<H+60);
+
+      majTableau();
+    }
+    dessiner();
+    requestAnimationFrame(boucle);
+  }
+
+  // --- التحكم ---
+  function action(dir){
+    if(etat.termine||etat.enPause) return;
+    const v = etat.voiture;
+    if(dir==="haut"){
+      if(!etat.ceinture && v.vitesse===0){ etat.ceinture=true; arreter("ceinture"); return; }
+      v.vitesse = Math.min(v.vmax, v.vitesse+12);
+    }
+    if(dir==="bas")    v.vitesse = Math.max(0, v.vitesse-16);
+    if(dir==="gauche"){ v.lane=Math.max(0,v.lane-1); v.x=LANES[v.lane]; }
+    if(dir==="droite"){ v.lane=Math.min(2,v.lane+1); v.x=LANES[v.lane]; }
+  }
+
+  document.addEventListener("keydown", e=>{
+    const m={ArrowUp:"haut",ArrowDown:"bas",ArrowLeft:"gauche",ArrowRight:"droite"};
+    if(m[e.key]){ e.preventDefault(); action(m[e.key]); }
+  });
+  document.querySelectorAll("#commandes button").forEach(b=>{
+    b.addEventListener("click", ()=>action(b.dataset.dir));
+  });
+
+  btnRejouer.addEventListener("click", ()=>{
+    btnRejouer.style.display="none";
+    demarrer();
+  });
+
+  function demarrer(){
+    initEtat();
+    etat.voiture.x = LANES[1];
+    majTableau();
+  }
+
+  demarrer();
+  requestAnimationFrame(boucle);
+})();
+</script>
+</body>
+</html>
