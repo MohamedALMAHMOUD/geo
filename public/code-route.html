@@ -205,16 +205,17 @@
     const z=ZONES[S.zi]; const r=Math.random();
     if(z.sncf && !S.objets.some(o=>o.cat==="sncf")){ S.objets.push({cat:"sncf",d:1,traite:false,ferme:true}); return; }
     const carrOK = z.decor!=="autoroute" && z.amb!=="tunnel" && !z.sncf;      // التقاطعات في الشوارع العادية
+    // شرائح لا تتداخل حتى يظهر كلّ موقف فعليًّا (ومنها عبور المشاة)
     if(z.decor==="ville" && r<0.08 && !S.objets.some(o=>o.cat==="tram")){     // ترامواي يعبر أمام السيّارة في المدينة
       S.objets.push({cat:"tram",d:1,traite:false,passing:true,tx:1.25,col:["#c62828","#1565c0","#00695c"][Math.random()*3|0]}); return; }
-    if(carrOK && r<0.15){                                                      // دوّار
+    if(z.pieton && r<0.24){ S.objets.push({cat:"pieton",d:1,traite:false,walk:1.2,crossGone:false}); return; }   // ممرّ مشاة يعبرون
+    if(carrOK && r<0.32){                                                      // دوّار
       S.objets.push({cat:"rond",d:1,traite:false,cross:Math.random()<0.7,cx:1.0,crossGone:false,col:COULEURS[Math.random()*COULEURS.length|0]}); return; }
-    if(carrOK && r<0.42){ const types = z.decor==="ville" ? ["droite","cedez","stop","priorite","droite"] : ["cedez","priorite","droite"];
+    if(carrOK && r<0.56){ const types = z.decor==="ville" ? ["droite","cedez","stop","priorite","droite"] : ["cedez","priorite","droite"];
       const sign=types[Math.random()*types.length|0];
       const cross = (sign==="droite"||sign==="cedez") && Math.random()<0.65;   // سيّارة قادمة من اليمين لها الأولويّة
       S.objets.push({cat:"carrefour",d:1,traite:false,sign,cross,cx:1.05,crossGone:false,arret:false,col:COULEURS[Math.random()*COULEURS.length|0]}); return; }
-    if(z.pieton && r<0.24){ S.objets.push({cat:"pieton",d:1,traite:false}); return; }
-    if(r<0.2){ const subs = z.decor==="autoroute"?["interdep","finlim","danger"]:EXTRAS; const sub=subs[Math.random()*subs.length|0];
+    if(r<0.72){ const subs = z.decor==="autoroute"?["interdep","finlim","danger"]:EXTRAS; const sub=subs[Math.random()*subs.length|0];
       S.objets.push({cat:"panneau",sub,d:1,traite:(sub!=="finlim"&&sub!=="interdep")}); return; }
     if(z.decor==="autoroute"){ S.objets.push({cat:"radar",d:1,traite:false,lim:[110,130][Math.random()*2|0]}); return; }
     const t=["feu","radar","feu"][Math.random()*3|0]; const o={cat:t,d:1,traite:false};   // STOP لم يعد على الطريق الرئيسي
@@ -438,7 +439,9 @@
     for(let i=0;i<n;i++){ const bx=p.x-hw+(p.rw*(i/n))+bw*0.35; ctx.fillRect(bx,p.y-7*s,bw,16*s); }
     const pp=proj(o.d,1.16), hy=pp.y-54*pp.s, ss=pp.s*1.6; poteau(pp.x,pp.y,hy,pp.s);
     ctx.fillStyle="#1565c0"; rr(pp.x-13*ss,hy-13*ss,26*ss,26*ss,3*ss); ctx.fill(); personne(pp.x,hy,ss*0.95,"#fff");
-    if(o.d>0.02){ const a=Math.sin(S.pietT*1.4), b=Math.sin(S.pietT*1.4+2.1); personne(p.x+a*hw*0.6,p.y,s*1.2,"#15233f"); personne(p.x+b*hw*0.5,p.y-2*s,s*1.1,"#3a1f2a"); } }
+    // مشاة يعبرون فعليًّا من اليمين نحو اليسار على ممرّ العبور
+    if(o.d>0.02 && !o.crossGone){ const GRP=[[0,"#15233f",1.25],[0.30,"#3a1f2a",1.12],[-0.34,"#2e4a1f",1.18],[0.15,"#4a2f1f",1.06]];
+      GRP.forEach(g=>{ const lat=o.walk+g[0]; if(lat<-1.3||lat>1.35)return; const pr=proj(o.d,lat); personne(pr.x,pr.y,pr.s*g[2],g[1]); }); } }
   function personne(cx,by,sc,col){ ctx.fillStyle=col; ctx.beginPath(); ctx.arc(cx,by-16*sc,4*sc,0,7); ctx.fill();
     ctx.beginPath(); ctx.moveTo(cx,by-12*sc); ctx.lineTo(cx-5*sc,by-2*sc); ctx.lineTo(cx+5*sc,by-2*sc); ctx.closePath(); ctx.fill();
     ctx.lineWidth=2*sc; ctx.strokeStyle=col; const sw=Math.sin(S.pietT*6)*2*sc;
@@ -556,11 +559,12 @@
           if(o.cross && o.d<0.55 && !o.crossGone){ o.cx-=dt*0.55; if(o.cx<-0.35) o.crossGone=true; } }
         if(o.cat==="rond" && o.cross && o.d<0.6 && !o.crossGone){ o.cx-=dt*0.5; if(o.cx<-0.35) o.crossGone=true; } // السيّارة داخل الدوّار
         if(o.cat==="tram" && o.passing && o.d<0.6){ o.tx-=dt*0.6; if(o.tx<-1.2) o.passing=false; }              // عبور الترامواي
+        if(o.cat==="pieton" && !o.crossGone && o.d<0.62){ o.walk-=dt*0.42; if(o.walk<-1.2) o.crossGone=true; }    // المشاة يعبرون الطريق
         // إعلان الموقف أثناء الاقتراب (السؤال النظريّ يُطرح عمليًّا)
         if(!o.annonce && o.d<0.52 && o.d>0.12){ o.annonce=true;
           if(o.cat==="feu"&&o.phase==="rouge") toast("🚦 إشارة حمراء — قف","q");
           else if(o.cat==="feu"&&o.phase==="orange") toast("🟠 ضوء برتقاليّ — استعدّ للتوقّف","q");
-          else if(o.cat==="pieton") toast("🚶 ممرّ مشاة — انتبه","q");
+          else if(o.cat==="pieton") toast("🚶 مشاة يعبرون — قف وأعطِهم الأولويّة","q");
           else if(o.cat==="tram"&&o.passing) toast("🚋 ترامواي يعبر — قف واترك الأولويّة","q");
           else if(o.cat==="sncf"&&o.ferme) toast("🚂 حاجز السكّة مغلق — قف","q");
           else if(o.cat==="rond") toast("🔄 دوّار — الأولويّة لمن بالداخل (اليسار)","q");
@@ -576,7 +580,7 @@
             if(o.phase==="rouge"){ if(S.vitesse>6)sanction("feu"); else reussite("وقفتَ عند الإشارة الحمراء"); }
             else if(o.phase==="orange"){ if(S.vitesse>22)sanction("orange"); else reussite("أبطأتَ عند الضوء البرتقاليّ"); } }
           else if(o.cat==="stop"){ o.traite=true; if(S.vitesse>6 && !o.arret)sanction("stop"); else reussite("توقّفتَ عند STOP"); }
-          else if(o.cat==="pieton"){ o.traite=true; if(S.vitesse>6)sanction("pieton"); else reussite("تركتَ المشاة يعبرون"); }
+          else if(o.cat==="pieton"){ o.traite=true; if(!o.crossGone && S.vitesse>6)sanction("pieton"); else reussite("تركتَ المشاة يعبرون"); }
           else if(o.cat==="tram"){ o.traite=true; if(o.passing&&S.vitesse>6)sanction("tram"); else if(o.passing)reussite("تركتَ الأولويّة للترامواي"); }
           else if(o.cat==="rond"){ o.traite=true; if(o.cross && !o.crossGone){ if(S.vitesse>10)sanction("priorite"); else reussite("تركتَ الأولويّة داخل الدوّار"); } else reussite("دخلتَ الدوّار بأمان"); }
           else if(o.cat==="carrefour"){ o.traite=true;
