@@ -426,13 +426,29 @@
     ctx.fillStyle="#111"; ctx.font=FONT(11*ss,true); ctx.textAlign="center"; ctx.textBaseline="middle"; ctx.fillText("🚋",pp.x,hy); ctx.textBaseline="alphabetic"; }
 
   function passageSncf(o){ const p=proj(o.d,0), s=p.s, hw=p.rw/2;
-    ctx.strokeStyle="#6d4c41"; ctx.lineWidth=3*s; ctx.beginPath(); ctx.moveTo(p.x-hw,p.y-5*s); ctx.lineTo(p.x+hw,p.y-5*s); ctx.moveTo(p.x-hw,p.y+5*s); ctx.lineTo(p.x+hw,p.y+5*s); ctx.stroke();
+    // عوارض خشبيّة + قضبان معدنيّة
+    ctx.fillStyle="#5d4037"; for(let i=0;i<=8;i++){ const tx=p.x-hw+(hw*2*i/8); ctx.fillRect(tx-1.6*s,p.y-7*s,3.2*s,16*s); }
+    ctx.strokeStyle="#90a4ae"; ctx.lineWidth=2.4*s; ctx.beginPath();
+    ctx.moveTo(p.x-hw,p.y-4*s); ctx.lineTo(p.x+hw,p.y-4*s); ctx.moveTo(p.x-hw,p.y+6*s); ctx.lineTo(p.x+hw,p.y+6*s); ctx.stroke();
     const bl=(Math.floor(S.trainT*3)%2)===0;
-    for(const sl of [-1,1]){ const px=p.x+sl*(hw+6*s); ctx.fillStyle="#b0bec5"; ctx.fillRect(px-1.5*s,p.y-40*s,3*s,40*s);
-      ctx.fillStyle=bl?"#ff1744":"#4a1111"; ctx.beginPath(); ctx.arc(px,p.y-42*s,3*s,0,7); ctx.fill();
-      if(o.ferme){ for(let i=0;i<5;i++){ ctx.fillStyle=i%2?"#d32f2f":"#f5f5f5"; ctx.fillRect(px - sl*(i+1)*hw*0.16, p.y-30*s-2*s, -sl*hw*0.16,4*s); } } }
-    if(o.ferme){ const tx=p.x-hw*1.4 + ((S.trainT*hw*1.6)%(hw*2.8)); ctx.fillStyle="#374151"; rr(tx,p.y-18*s,hw*0.9,14*s,2*s); ctx.fill();
-      ctx.fillStyle="#9ec5fe"; for(let w=0;w<4;w++) ctx.fillRect(tx+(w+0.3)*hw*0.2,p.y-15*s,hw*0.12,5*s); } }
+    // قطار يعبر ما دام الحاجز مغلقًا
+    if(o.ferme){ const span=hw*3.4, tx=p.x-hw*1.7+((S.trainT*hw*2.0)%span);
+      for(let w=0;w<5;w++){ const wx=tx+w*hw*0.64; if(wx<p.x-hw*1.7||wx>p.x+hw*1.4) continue;
+        ctx.fillStyle=w===0?"#1a237e":"#37474f"; rr(wx,p.y-23*s,hw*0.56,18*s,2*s); ctx.fill();
+        ctx.fillStyle="#ffe082"; for(let k=0;k<3;k++) ctx.fillRect(wx+(k+0.3)*hw*0.15,p.y-20*s,hw*0.09,5*s);
+        if(w===0){ ctx.fillStyle="#ffd54f"; ctx.beginPath(); ctx.arc(wx+2*s,p.y-13*s,2.4*s,0,7); ctx.fill(); } } }
+    // عمودان + ضوءان أحمران وامضان + ذراع الحاجز المتحرّك
+    const raise=o.ferme?0:1.3;
+    for(const sl of [-1,1]){ const px=p.x+sl*(hw+7*s), topY=p.y-46*s;
+      ctx.fillStyle="#eceff1"; ctx.fillRect(px-1.8*s,topY,3.6*s,46*s);
+      ctx.fillStyle=(bl&&o.ferme)?"#ff1744":"#4a1111"; ctx.beginPath(); ctx.arc(px-3*s,topY,3.2*s,0,7); ctx.fill();
+      ctx.fillStyle=(!bl&&o.ferme)?"#ff1744":"#4a1111"; ctx.beginPath(); ctx.arc(px+3*s,topY,3.2*s,0,7); ctx.fill();
+      const L=hw*0.9; ctx.save(); ctx.translate(px,p.y-26*s); ctx.rotate(sl<0?-raise:Math.PI+raise);
+      for(let i=0;i<5;i++){ ctx.fillStyle=i%2?"#d32f2f":"#f5f5f5"; ctx.fillRect(i*L/5,-2.4*s,L/5,4.8*s); } ctx.restore(); }
+    // لافتة التقاطع مع السكّة (صليب سانت أندريه ×)
+    const pp=proj(o.d,1.28), hy=pp.y-50*pp.s, ss=pp.s*1.4; poteau(pp.x,pp.y,hy,pp.s);
+    ctx.strokeStyle="#d32f2f"; ctx.lineWidth=3*ss; ctx.beginPath();
+    ctx.moveTo(pp.x-12*ss,hy-12*ss); ctx.lineTo(pp.x+12*ss,hy+12*ss); ctx.moveTo(pp.x+12*ss,hy-12*ss); ctx.lineTo(pp.x-12*ss,hy+12*ss); ctx.stroke(); }
 
   function passagePieton(o){ const p=proj(o.d,0), s=p.s, hw=p.rw/2;
     ctx.fillStyle=S.amb==="neige"?"#cfd6db":"#f2f2f2"; const n=7, bw=p.rw/(n*1.7);
@@ -560,13 +576,14 @@
         if(o.cat==="rond" && o.cross && o.d<0.6 && !o.crossGone){ o.cx-=dt*0.5; if(o.cx<-0.35) o.crossGone=true; } // السيّارة داخل الدوّار
         if(o.cat==="tram" && o.passing && o.d<0.6){ o.tx-=dt*0.6; if(o.tx<-1.2) o.passing=false; }              // عبور الترامواي
         if(o.cat==="pieton" && !o.crossGone && o.d<0.62){ o.walk-=dt*0.42; if(o.walk<-1.2) o.crossGone=true; }    // المشاة يعبرون الطريق
+        if(o.cat==="sncf" && o.ferme && o.d<0.62){ o.tpass=(o.tpass||0)+dt; if(o.tpass>3.4) o.ferme=false; }       // مرور القطار ثمّ رفع الحاجز
         // إعلان الموقف أثناء الاقتراب (السؤال النظريّ يُطرح عمليًّا)
         if(!o.annonce && o.d<0.52 && o.d>0.12){ o.annonce=true;
           if(o.cat==="feu"&&o.phase==="rouge") toast("🚦 إشارة حمراء — قف","q");
           else if(o.cat==="feu"&&o.phase==="orange") toast("🟠 ضوء برتقاليّ — استعدّ للتوقّف","q");
           else if(o.cat==="pieton") toast("🚶 مشاة يعبرون — قف وأعطِهم الأولويّة","q");
           else if(o.cat==="tram"&&o.passing) toast("🚋 ترامواي يعبر — قف واترك الأولويّة","q");
-          else if(o.cat==="sncf"&&o.ferme) toast("🚂 حاجز السكّة مغلق — قف","q");
+          else if(o.cat==="sncf"&&o.ferme) toast("🚂 قطار يعبر — الحاجز مغلق، قف وانتظر","q");
           else if(o.cat==="rond") toast("🔄 دوّار — الأولويّة لمن بالداخل (اليسار)","q");
           else if(o.cat==="panneau"&&o.sub==="interdep") toast("🚫 ممنوع التجاوز","q");
           else if(o.cat==="carrefour"){ if(o.sign==="stop") toast("🛑 قف إجباريًّا ثمّ تأكّد","q");
@@ -588,7 +605,7 @@
             else if(o.cross && !o.crossGone){ if(S.vitesse>10)sanction("priorite"); else reussite("تركتَ الأولويّة للقادم من اليمين"); } // أولويّة اليمين
             else if(o.sign==="cedez"){ if(S.vitesse>16)sanction("priorite"); else reussite("احترمتَ الأولويّة"); }
             else reussite("عبرتَ التقاطع بأمان"); }
-          else if(o.cat==="sncf"){ o.traite=true; if(o.ferme&&S.vitesse>6)sanction("train"); else if(o.ferme)reussite("وقفتَ عند حاجز السكّة"); }
+          else if(o.cat==="sncf"){ o.traite=true; if(o.ferme){ if(S.vitesse>6)sanction("train"); else reussite("انتظرتَ عند الحاجز"); } else reussite("عبرتَ بعد مرور القطار بأمان"); }
           else if(o.cat==="panneau"&&o.sub==="interdep"){ o.traite=true; S.interdit=0.95; }
           else if(o.cat==="panneau"&&o.sub==="finlim"){ o.traite=true; S.limite=ZONES[S.zi].limite; S.interdit=0; toast("نهاية التحديد — "+S.limite+" كم/س"); }
         } });
