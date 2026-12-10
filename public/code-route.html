@@ -78,7 +78,7 @@
     <div id="topbtns"><button class="topbtn" id="btnSon">🔊</button><button class="topbtn" id="btnPhares">💡</button><button class="topbtn" id="btnEssuie">🧹</button></div>
     <div style="text-align:center;min-width:54px"><div class="pts" id="pts">12</div><div class="ptslab">نقطة</div></div>
     <div class="sep"></div><div id="pips"></div><div class="sep"></div>
-    <div class="info">الرصيد: <b id="argent">500</b> €<br>المخالفات: <b id="nconf">0</b></div>
+    <div class="info">الرصيد: <b id="argent">500</b> €<br>صحيح: <b id="nbon" style="color:#8bc34a">0</b> · مخالفات: <b id="nconf">0</b></div>
   </div>
 
   <div id="cadre">
@@ -164,7 +164,7 @@
         clingG:false, clingD:false, clingT:0,
         route:0, dist:0, objets:[], prochain:0.9, prochainV:0.6,
         zi:0, zoneReste:ZONES[0].long, amb:"jour", decor:"ville", courbeMode:0, courbe:0,
-        obscurite:0, obscCible:0, darkT:0, banniere:0, toast:"", toastT:0, particules:[], pietT:0, trainT:0,
+        obscurite:0, obscCible:0, darkT:0, banniere:0, toast:"", toastT:0, toastCol:"", bonnes:0, particules:[], pietT:0, trainT:0,
         essuie:false, essuieT:0, virageHit:false,
         pause:true, fin:false };
     appliquerZone(0,true);
@@ -174,7 +174,9 @@
     S.obscCible = z.amb==="nuit"?0.5 : z.amb==="tunnel"?0.62 : z.amb==="pluie"?0.22 : z.amb==="neige"?0.08 : z.amb==="brouillard"?0.05 : 0;
     if(!silent){ S.banniere=3.2; S.toast="الحدّ الأقصى: "+z.limite+" كم/س"; S.toastT=2.6; } }
   function gotoZone(i){ if(i<0||i>=ZONES.length)return; appliquerZone(i,false); }
-  function toast(msg){ S.toast=msg; S.toastT=2.6; }
+  function toast(msg,kind){ S.toast=msg; S.toastT=2.6;
+    S.toastCol = kind==="q"?"rgba(21,101,192,.94)" : kind==="ok"?"rgba(46,125,50,.94)" : "rgba(13,25,48,.92)"; }
+  function reussite(msg){ S.bonnes++; toast("✔ "+msg,"ok"); majUI(); }
 
   const R={
     feu:{t:"تجاوز الإشارة الحمراء 🚦",x:"الضوء الأحمر يعني التوقّف الإجباريّ التامّ. تجاوزه من أخطر المخالفات ويعرّض الأرواح للخطر.",p:4,a:135},
@@ -278,7 +280,7 @@
   }
   function toastDessin(){ if(S.toastT<=0)return; const a=Math.min(1,S.toastT*1.5); ctx.globalAlpha=a;
     ctx.font=FONT(15,true); const tw=ctx.measureText(S.toast).width+34, ty=S.banniere>0?78:34;
-    ctx.fillStyle="rgba(197,57,41,.92)"; rr(W/2-tw/2,ty,tw,30,9); ctx.fill();
+    ctx.fillStyle=S.toastCol||"rgba(13,25,48,.92)"; rr(W/2-tw/2,ty,tw,30,9); ctx.fill();
     ctx.fillStyle="#fff"; ctx.textAlign="center"; ctx.textBaseline="middle"; ctx.fillText(S.toast,W/2,ty+16); ctx.textBaseline="alphabetic"; ctx.globalAlpha=1; }
 
   function decorBord(C){
@@ -355,18 +357,29 @@
     ctx.fillStyle="#9ec5fe"; rr(x-w*0.20,y-h*0.88,w*0.44,h*0.42,2*s); ctx.fill();
     ctx.fillStyle="#fff59d"; ctx.beginPath(); ctx.arc(x-w*0.46,y-h*0.08,2.6*s,0,7); ctx.fill();
     ctx.fillStyle="#111"; ctx.beginPath(); ctx.arc(x-w*0.27,y+h*0.5,4.2*s,0,7); ctx.fill(); ctx.beginPath(); ctx.arc(x+w*0.27,y+h*0.5,4.2*s,0,7); ctx.fill(); }
-  function carrefour(o){ const s=proj(o.d,0).s;
-    const yF=proj(Math.min(1,o.d+0.05),0).y, yN=proj(Math.max(0,o.d-0.05),0).y;      // سماكة الشارع العارض
-    const L=proj(o.d,-2.9), R=proj(o.d,2.9), midY=(yF+yN)/2, hband=Math.max(3,yN-yF);
-    if(S.decor==="ville"){ ctx.fillStyle="#9196a0"; ctx.fillRect(L.x,yF-Math.max(2,9*s),(R.x-L.x),Math.max(2,9*s)); } // رصيف خلف التقاطع
-    ctx.fillStyle=ambC().rte; ctx.fillRect(L.x,yF,(R.x-L.x),hband);                   // أسفلت الشارع الفرعي العريض
-    ctx.strokeStyle="rgba(255,255,255,.6)"; ctx.lineWidth=Math.max(1,s*2);            // خطّ منتصف الشارع العارض متقطّع
-    for(let i=0;i<11;i++){ const bx=L.x+(R.x-L.x)*(i/11); ctx.beginPath(); ctx.moveTo(bx,midY); ctx.lineTo(bx+(R.x-L.x)*0.045,midY); ctx.stroke(); }
-    if(o.sign!=="priorite") ligneArret(Math.max(0.002,o.d-0.03));                     // خطّ التوقّف على جهتنا
-    if(o.cross && !o.crossGone){ const cx=R.x+(L.x-R.x)*((1.05-o.cx)/1.4); voitureProfil(cx,midY,Math.max(0.5,s*1.5),o.col); } // القادم من اليمين
-    const pp=proj(o.d,1.2), hy=pp.y-54*pp.s, ss=pp.s*1.7; poteau(pp.x,pp.y,hy,pp.s);  // اللوحة مكبّرة
+  function cornerDecor(d,side){ const p=proj(d,side), s=p.s; if(p.y<HORIZON+2||s<0.13)return;
+    if(S.decor==="ville"){ ctx.fillStyle=side<0?"#6d6f78":"#7c7e88"; ctx.fillRect(p.x-20*s,p.y-76*s,40*s,76*s);
+      ctx.fillStyle="#565963"; ctx.fillRect(p.x-20*s,p.y-76*s,40*s,4*s);
+      ctx.fillStyle="#ffd54f"; for(let a=0;a<4;a++)for(let b=0;b<2;b++) ctx.fillRect(p.x-13*s+b*18*s,p.y-66*s+a*16*s,7*s,7*s); }
+    else { const col=S.amb==="neige"?"#dfe7ec":(S.amb==="nuit"?"#0c3b14":"#2e7d32");
+      ctx.fillStyle=col; ctx.beginPath(); ctx.moveTo(p.x,p.y-34*s); ctx.lineTo(p.x-13*s,p.y); ctx.lineTo(p.x+13*s,p.y); ctx.closePath(); ctx.fill();
+      ctx.fillStyle="#5d4037"; ctx.fillRect(p.x-1.6*s,p.y,3.2*s,7*s); } }
+  function carrefour(o){ const C=ambC(), s=proj(o.d,0).s, ext=1.75;
+    const dF=Math.min(1,o.d+0.06), dN=Math.max(0,o.d-0.06);
+    const FL=proj(dF,-ext), FR=proj(dF,ext), NL=proj(dN,-ext), NR=proj(dN,ext);
+    ctx.fillStyle=C.rte; ctx.beginPath(); ctx.moveTo(FL.x,FL.y); ctx.lineTo(FR.x,FR.y); ctx.lineTo(NR.x,NR.y); ctx.lineTo(NL.x,NL.y); ctx.closePath(); ctx.fill(); // أسفلت بمنظور
+    ctx.strokeStyle=S.amb==="neige"?"#e6ebee":"#c3c8cf"; ctx.lineWidth=Math.max(1.4,s*3);      // حافّتا الرصيف (قريبة/بعيدة)
+    ctx.beginPath(); ctx.moveTo(FL.x,FL.y); ctx.lineTo(FR.x,FR.y); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(NL.x,NL.y); ctx.lineTo(NR.x,NR.y); ctx.stroke();
+    const mL=proj(o.d,-ext), mR=proj(o.d,ext);                                                 // خطّ منتصف الشارع العارض
+    ctx.strokeStyle="rgba(255,255,255,.5)"; ctx.lineWidth=Math.max(1,s*2);
+    for(let i=0;i<10;i++){ const bx=mL.x+(mR.x-mL.x)*(i/10); ctx.beginPath(); ctx.moveTo(bx,mL.y); ctx.lineTo(bx+(mR.x-mL.x)*0.05,mL.y); ctx.stroke(); }
+    if(o.cross && !o.crossGone){ const t=(1.05-o.cx)/1.4, cp=proj(o.d, ext-t*2*ext); voitureProfil(cp.x,cp.y,Math.max(0.5,cp.s*1.5),o.col); } // القادم من اليمين
+    cornerDecor(dN,-ext-0.1); cornerDecor(dN,ext+0.1); cornerDecor(dF,-ext-0.1); cornerDecor(dF,ext+0.1); // تأطير المدخل بالأركان
+    if(o.sign!=="priorite") ligneArret(Math.max(0.002,o.d-0.04));                              // خطّ التوقّف على جهتنا
+    const pp=proj(o.d,1.32), hy=pp.y-54*pp.s, ss=pp.s*1.7; poteau(pp.x,pp.y,hy,pp.s);          // اللوحة
     if(o.sign==="stop") signalStop(pp.x,hy,ss); else if(o.sign==="cedez") signCedez(pp.x,hy,ss); else if(o.sign==="priorite") signPriorite(pp.x,hy,ss);
-    else { ctx.fillStyle="#fff"; ctx.strokeStyle="#d32f2f"; ctx.lineWidth=2.4*ss;     // تقاطع بأولويّة اليمين: لوحة خطر ×
+    else { ctx.fillStyle="#fff"; ctx.strokeStyle="#d32f2f"; ctx.lineWidth=2.4*ss;              // تقاطع بأولويّة اليمين: لوحة خطر
       ctx.beginPath(); ctx.moveTo(pp.x,hy-13*ss); ctx.lineTo(pp.x+12*ss,hy+9*ss); ctx.lineTo(pp.x-12*ss,hy+9*ss); ctx.closePath(); ctx.fill(); ctx.stroke();
       ctx.strokeStyle="#111"; ctx.lineWidth=1.6*ss; ctx.beginPath(); ctx.moveTo(pp.x-5*ss,hy-2*ss); ctx.lineTo(pp.x+5*ss,hy+6*ss); ctx.moveTo(pp.x+5*ss,hy-2*ss); ctx.lineTo(pp.x-5*ss,hy+6*ss); ctx.stroke(); } }
 
@@ -446,8 +459,8 @@
     el("panPolice").classList.add("on"); majUI(); }
   el("p-ok").addEventListener("click",()=>{ el("panPolice").classList.remove("on"); if(S.points<=0)finPartie(false); else S.pause=false; });
   function finPartie(g){ S.fin=true; S.pause=true; Son.regime(0); Son.clignotant(false); el("f-ic").textContent=g?"🏆":"🚫";
-    el("f-titre").textContent=g?"أحسنت! قيادة آمنة":"سُحبت رخصتك"; el("f-texte").textContent=g?("النقاط المتبقّية: "+S.points):("فقدتَ جميع النقاط بعد "+S.conf+" مخالفة. راجِع القواعد وأعِد المحاولة!"); el("panFin").classList.add("on"); }
-  function majUI(){ el("pts").textContent=S.points; el("argent").textContent=S.argent; el("nconf").textContent=S.conf; el("pts").style.color=S.points<=4?"#ff5252":"#fff";
+    el("f-titre").textContent=g?"أحسنت! قيادة آمنة":"سُحبت رخصتك"; el("f-texte").textContent=(g?("النقاط المتبقّية: "+S.points):("فقدتَ جميع النقاط بعد "+S.conf+" مخالفة."))+" تصرّفتَ بشكل صحيح في "+S.bonnes+" موقفًا. راجِع القواعد وأعِد المحاولة!"; el("panFin").classList.add("on"); }
+  function majUI(){ el("pts").textContent=S.points; el("argent").textContent=S.argent; el("nconf").textContent=S.conf; el("nbon").textContent=S.bonnes; el("pts").style.color=S.points<=4?"#ff5252":"#fff";
     const w=el("pips"); w.innerHTML=""; for(let i=0;i<12;i++){const d=document.createElement("div"); d.className="pip"+(i<S.points?"":" off"); w.appendChild(d);} }
   function majThrottle(){ const f=S.consigne/S.vmax; el("thFill").style.height=(f*100)+"%"; el("thKnob").style.bottom="calc("+(f*100)+"% - 7px)"; el("thVal").textContent=Math.round(S.consigne);
     el("thFill").classList.toggle("sur",S.consigne>S.limite); }
@@ -493,19 +506,28 @@
         if(o.cat==="feu"&&o.rouge&&o.d<0.6){ o.t-=dt; if(o.t<=0) o.rouge=false; }                      // دورة الإشارة: تتحوّل للأخضر
         if(o.cat==="carrefour"){ // تذكّر التوقّف التامّ عند STOP + حركة السيّارة القادمة من اليمين
           if((o.sign==="stop") && o.d>0 && o.d<0.34 && S.vitesse<3) o.arret=true;
-          if(o.cross && o.d<0.55 && !o.crossGone){ o.cx-=dt*0.55; if(o.cx<-0.35) o.crossGone=true; } } });
+          if(o.cross && o.d<0.55 && !o.crossGone){ o.cx-=dt*0.55; if(o.cx<-0.35) o.crossGone=true; } }
+        // إعلان الموقف أثناء الاقتراب (السؤال النظريّ يُطرح عمليًّا)
+        if(!o.annonce && o.d<0.52 && o.d>0.12){ o.annonce=true;
+          if(o.cat==="feu"&&o.rouge) toast("🚦 إشارة حمراء — ماذا تفعل؟","q");
+          else if(o.cat==="pieton") toast("🚶 ممرّ مشاة — انتبه","q");
+          else if(o.cat==="sncf"&&o.ferme) toast("🚂 حاجز السكّة مغلق — قف","q");
+          else if(o.cat==="carrefour"){ if(o.sign==="stop") toast("🛑 قف إجباريًّا ثمّ تأكّد","q");
+            else if(o.sign==="cedez") toast("🔻 الأولويّة ليست لك — أبطئ","q");
+            else if(o.cross) toast("⚠️ تقاطع: الأولويّة للقادم من اليمين","q"); } } });
       S.objets.forEach(o=>{ if(o.traite)return;
         if(o.cat==="voiture"){ if(o.d<=0.06 && Math.abs(S.x-VOIES[o.voie])<0.34 && S.vitesse>o.vit+4){ o.traite=true; o.d=-1; sanction("accident"); S.vitesse=Math.max(10,o.vit); S.consigne=Math.min(S.consigne,S.vitesse);} }
         else if(o.d<=0.07){
           if(o.cat==="radar"){ o.traite=true; S.limite=o.lim; toast("السرعة القصوى "+o.lim+" كم/س"); }
-          else if(o.cat==="feu"&&o.rouge){ o.traite=true; if(S.vitesse>6)sanction("feu"); }
-          else if(o.cat==="stop"){ o.traite=true; if(S.vitesse>6 && !o.arret)sanction("stop"); }
-          else if(o.cat==="pieton"){ o.traite=true; if(S.vitesse>6)sanction("pieton"); }
+          else if(o.cat==="feu"&&o.rouge){ o.traite=true; if(S.vitesse>6)sanction("feu"); else reussite("وقفتَ عند الإشارة الحمراء"); }
+          else if(o.cat==="stop"){ o.traite=true; if(S.vitesse>6 && !o.arret)sanction("stop"); else reussite("توقّفتَ عند STOP"); }
+          else if(o.cat==="pieton"){ o.traite=true; if(S.vitesse>6)sanction("pieton"); else reussite("تركتَ المشاة يعبرون"); }
           else if(o.cat==="carrefour"){ o.traite=true;
-            if(o.sign==="stop"){ if(S.vitesse>6 && !o.arret)sanction("stop"); }                 // STOP: يُعاقَب فقط إن لم يتوقّف تمامًا
-            else if(o.cross && !o.crossGone){ if(S.vitesse>10)sanction("priorite"); }            // لم يترك الأولويّة للقادم من اليمين
-            else if(o.sign==="cedez"){ if(S.vitesse>16)sanction("priorite"); } }
-          else if(o.cat==="sncf"){ o.traite=true; if(o.ferme&&S.vitesse>6)sanction("train"); }
+            if(o.sign==="stop"){ if(S.vitesse>6 && !o.arret)sanction("stop"); else reussite("توقّفتَ عند STOP"); } // STOP: يُعاقَب فقط إن لم يتوقّف تمامًا
+            else if(o.cross && !o.crossGone){ if(S.vitesse>10)sanction("priorite"); else reussite("تركتَ الأولويّة للقادم من اليمين"); } // أولويّة اليمين
+            else if(o.sign==="cedez"){ if(S.vitesse>16)sanction("priorite"); else reussite("احترمتَ الأولويّة"); }
+            else reussite("عبرتَ التقاطع بأمان"); }
+          else if(o.cat==="sncf"){ o.traite=true; if(o.ferme&&S.vitesse>6)sanction("train"); else if(o.ferme)reussite("وقفتَ عند حاجز السكّة"); }
           else if(o.cat==="panneau"&&o.sub==="finlim"){ o.traite=true; S.limite=ZONES[S.zi].limite; toast("نهاية التحديد — "+S.limite+" كم/س"); }
         } });
       if(S.vitesse>S.limite+5 && Math.random()<0.006) sanction("vitesse");
