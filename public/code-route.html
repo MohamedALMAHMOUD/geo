@@ -166,7 +166,7 @@
         vitesse:0, consigne:0, vmax:160, limite:50,
         x:0, cam:0, laneIdx:1, braquage:0, steerActif:false, frein:false,
         clingG:false, clingD:false, clingT:0,
-        route:0, dist:0, objets:[], prochain:0.9, prochainV:0.6,
+        route:0, dist:0, objets:[], prochain:0.9, prochainV:0.6, bouchon:null,
         zi:0, zoneReste:ZONES[0].long, amb:"jour", decor:"ville", courbeMode:0, courbe:0,
         obscurite:0, obscCible:0, darkT:0, banniere:0, toast:"", toastT:0, toastCol:"", bonnes:0, particules:[], pietT:0, trainT:0, ambu:null,
         essuie:false, essuieT:0, virageHit:false, interdit:0, noStop:0, nsActive:false, stopT:0,
@@ -234,6 +234,7 @@
       const voie = Math.random()<0.75 ? laneIdx(S.x) : (Math.random()*3|0);   // غالبًا في مسار السائق فيضطرّ لتغيير المسار
       S.objets.push({cat:"zone",sub,side:(Math.random()<0.5?-1:1),d:1,traite:false,voie,walk:1.2,vw:(sub==="ecole"?0.5:0.34),crossGone:false,emo:(sub==="animaux"?["🦌","🐄","🐑"][Math.random()*3|0]:"🧒")}); return; }
     if(carrOK && r<0.67 && !S.ambu){ S.ambu={t:0,etat:"approche",d:0,lane:-0.58,ok:false}; toast("🚑 صوت إنذار خلفك — أفسح الطريق","q"); Son.sirene(); return; }
+    if(carrOK && r<0.70 && !S.bouchon && !S.ambu){ S.bouchon={t:0,dur:24,f0:S.conf,fin:false}; toast("🚦 ساعة الذروة — ازدحام: خفّف السرعة وحافظ على المسافة","q"); return; }
     if(r<0.80){ const subs = z.decor==="autoroute"?["interdep","finlim","danger"]:EXTRAS; const sub=subs[Math.random()*subs.length|0];
       S.objets.push({cat:"panneau",sub,d:1,traite:(sub!=="finlim"&&sub!=="interdep")}); return; }
     if(z.decor==="autoroute"){ S.objets.push({cat:"radar",d:1,traite:false,lim:z.amb==="pluie"?110:[110,130][Math.random()*2|0]}); return; }
@@ -242,8 +243,10 @@
     if(t==="radar") o.lim=[30,50,70,90][Math.random()*4|0]; S.objets.push(o);
   }
   function newVoiture(){ const voie=Math.random()*3|0;
-    const gap=S.decor==="ville"?0.82:0.72;
+    const jam=S.bouchon&&S.bouchon.t<S.bouchon.dur;
+    const gap=jam?0.2:(S.decor==="ville"?0.82:0.72);
     if(S.objets.some(o=>o.cat==="voiture"&&o.voie===voie&&o.d>gap)) return null;
+    if(jam){ const v=9+Math.random()*12; return {cat:"voiture",d:1,voie,vit:v,vit0:v,jam:true,ph:Math.random()*6.28,brake:false,bt:0,bdone:true,col:COULEURS[Math.random()*COULEURS.length|0],traite:false}; }
     const vit=26+Math.random()*34;
     return {cat:"voiture",d:1,voie,vit,vit0:vit,brake:Math.random()<0.3,bt:0,bdone:false,col:COULEURS[Math.random()*COULEURS.length|0],traite:false}; }
 
@@ -295,7 +298,7 @@
 
     [...S.objets].sort((a,b)=>b.d-a.d).forEach(o=>{
       if(o.cat==="voiture"){ const p=proj(o.d,VOIES[o.voie]); voitureRear(p,p.s,o.col);
-        if(o.bt>0){ const w=40*p.s,h=30*p.s; ctx.fillStyle="rgba(255,60,60,.55)"; ctx.beginPath(); ctx.arc(p.x-w/2+4*p.s,p.y-h*0.26,7*p.s,0,7); ctx.arc(p.x+w/2-4*p.s,p.y-h*0.26,7*p.s,0,7); ctx.fill(); } return; }
+        if(o.bt>0||o.slow){ const w=40*p.s,h=30*p.s; ctx.fillStyle="rgba(255,60,60,.55)"; ctx.beginPath(); ctx.arc(p.x-w/2+4*p.s,p.y-h*0.26,7*p.s,0,7); ctx.arc(p.x+w/2-4*p.s,p.y-h*0.26,7*p.s,0,7); ctx.fill(); } return; }
       if(o.cat==="pieton"){ passagePieton(o); return; }
       if(o.cat==="carrefour"){ carrefour(o); return; }
       if(o.cat==="rond"){ rondpoint(o); return; }
@@ -635,6 +638,9 @@
       if(S.obscurite>0.35 && !S.phares && S.vitesse>6){ S.darkT+=dt; if(S.darkT>4){ S.darkT=0; sanction("phares"); } } else S.darkT=0;
       if(S.banniere>0) S.banniere-=dt; if(S.toastT>0) S.toastT-=dt; if(S.interdit>0) S.interdit-=pas;
       S.zoneReste-=pas; if(S.zoneReste<=0) appliquerZone((S.zi+1)%ZONES.length,false);
+      if(S.bouchon){ const B=S.bouchon; B.t+=dt;                                    // ساعة الذروة
+        if(!B.fin && B.t>B.dur){ B.fin=true; if(S.conf===B.f0) reussite("قدتَ بسلاسة وأمان في ساعة الذروة"); }
+        if(B.t>B.dur+14) S.bouchon=null; }
       if(S.nsActive){ S.noStop-=pas;                                              // منطقة ممنوع الوقوف
         const besoin=S.objets.some(o=>o.d>0&&o.d<0.3&&["feu","pieton","sncf","tram","carrefour","rond","zone"].includes(o.cat)&&!(o.cat==="zone"&&o.sub==="arretint")) || S.objets.some(o=>o.cat==="voiture"&&o.d>0&&o.d<0.25&&Math.abs(S.x-VOIES[o.voie])<0.34);
         if(S.vitesse<3 && !besoin) S.stopT+=dt; else S.stopT=0;
@@ -649,9 +655,10 @@
       if(S.amb==="neige"||S.amb==="pluie"){ const vy=(S.amb==="pluie"?6:2.6); S.particules.forEach(f=>{ f.y+=vy*(10+f.r*8)*dt; f.x-=S.braquage*20*dt; if(f.y>CAPOT){f.y=-6;f.x=Math.random()*W;} }); }
 
       S.prochain-=pas; if(S.prochain<=0){ spawnObjet(); S.prochain=0.9+Math.random()*0.8; }
-      S.prochainV-=pas; if(S.prochainV<=0){ const v=newVoiture(); if(v)S.objets.push(v); S.prochainV=(S.decor==="ville"?0.3:0.5)+Math.random()*(S.decor==="ville"?0.4:0.7); }
+      S.prochainV-=(S.bouchon&&S.bouchon.t<S.bouchon.dur)?Math.max(pas,dt*0.03):pas; if(S.prochainV<=0){ const v=newVoiture(); if(v)S.objets.push(v); S.prochainV=(S.bouchon&&S.bouchon.t<S.bouchon.dur)?(0.06+Math.random()*0.1):(S.decor==="ville"?0.3:0.5)+Math.random()*(S.decor==="ville"?0.4:0.7); }
 
       S.objets.forEach(o=>{ if(o.cat==="voiture") o.d-=(S.vitesse-o.vit)*dt*0.0026; else o.d-=pas;
+        if(o.cat==="voiture" && o.jam){ o.vit=Math.max(3,o.vit0*(0.62+0.38*Math.sin(S.trainT*0.9+o.ph))); o.slow=o.vit<o.vit0*0.72; }   // ازدحام: تباطؤ وتسارع
         if(o.cat==="voiture" && o.brake && !o.bdone){            // السيّارة أمامك تفرمل فجأة
           if(o.bt<=0 && o.d<0.45 && o.d>0.15 && Math.abs(S.x-VOIES[o.voie])<0.34){ o.bt=2.6; o.vit=6; toast("🚙 السيّارة أمامك تفرمل فجأة — فرمل وحافظ على المسافة","q"); }
           else if(o.bt>0){ o.bt-=dt; if(o.bt<=0){ o.vit=o.vit0; o.bdone=true; if(o.d>0.07 && !o.traite && S.vitesse<=o.vit0+4) reussite("حافظتَ على مسافة الأمان عند الفرملة"); } } }
