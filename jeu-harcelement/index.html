@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Les Super-Boucliers — apprendre à faire face au harcèlement</title>
+<style>
+  :root{--bleu:#4aa8ff;--vert:#3ecf6d;--rouge:#ff5d5d;--jaune:#ffd23f;--nuit:#27315a;--fond:#fff6e0}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Comic Sans MS","Chalkboard SE","Trebuchet MS",sans-serif;color:var(--nuit);
+    background:linear-gradient(#bfe6ff 0 55%,#9be58f 55%);min-height:100vh;overflow-x:hidden}
+  .nuage{position:fixed;top:30px;font-size:64px;opacity:.9;animation:flotte 18s linear infinite}
+  .nuage.b{top:90px;font-size:44px;animation-duration:26s;animation-delay:-9s}
+  @keyframes flotte{from{left:-100px}to{left:105%}}
+  main{max-width:880px;margin:0 auto;padding:14px;position:relative}
+  .carte{background:var(--fond);border:5px solid var(--nuit);border-radius:26px;padding:18px;
+    box-shadow:0 8px 0 var(--nuit);margin-bottom:16px}
+  h1{font-size:2.2rem;margin:.2em 0;text-align:center}
+  h2{margin:.2em 0}
+  .gros{font-size:1.25rem}
+  button{font:inherit;cursor:pointer;border:4px solid var(--nuit);border-radius:20px;background:var(--jaune);
+    padding:12px 18px;color:var(--nuit);box-shadow:0 5px 0 var(--nuit);transition:transform .08s}
+  button:hover{transform:translateY(-2px)} button:active{transform:translateY(4px);box-shadow:0 1px 0 var(--nuit)}
+  button:focus-visible{outline:4px dashed var(--bleu);outline-offset:3px}
+  .rangee{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+  .barre{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+  .boucliers{font-size:1.8rem;letter-spacing:4px}
+  .scene{display:flex;align-items:flex-end;justify-content:space-around;gap:6px;min-height:230px;
+    background:linear-gradient(#d8f1ff,#fff6e0);border:4px solid var(--nuit);border-radius:20px;padding:8px;position:relative;overflow:hidden}
+  .scene .lieu{position:absolute;top:8px;left:12px;background:var(--nuit);color:#fff;border-radius:14px;padding:3px 12px;font-size:.95rem}
+  .perso{width:150px;animation:saut 2.2s ease-in-out infinite}
+  .perso.mechant{animation-name:tremble;animation-duration:.5s}
+  .perso svg{width:100%;height:auto;display:block}
+  @keyframes saut{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+  @keyframes tremble{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(2deg)}}
+  .bulle{position:relative;background:#fff;border:4px solid var(--nuit);border-radius:22px;padding:10px 14px;
+    max-width:280px;font-size:1.15rem;align-self:flex-start;margin-top:36px}
+  .bulle:after{content:"";position:absolute;bottom:-18px;right:34px;border:10px solid transparent;border-top:14px solid var(--nuit)}
+  .choix{display:grid;gap:12px;margin-top:14px}
+  .choix button{background:#fff;text-align:left;font-size:1.1rem;display:flex;gap:12px;align-items:center}
+  .choix button .ico{font-size:1.9rem}
+  .petit .choix button{font-size:1.35rem}
+  .retour{margin-top:14px;padding:14px;border-radius:18px;border:4px solid var(--nuit);font-size:1.15rem}
+  .retour.s2{background:#c9f7d6}.retour.s1{background:#fff0b3}.retour.s0{background:#ffd0d0}
+  .alerte{background:#e7ddff;border:3px dashed var(--nuit);border-radius:14px;padding:8px 12px;margin-top:10px}
+  .feux{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .zone{border:4px dashed var(--nuit);border-radius:18px;padding:10px;min-height:150px}
+  .zone.vert{background:#d5f7de}.zone.rouge{background:#ffdcdc}
+  .jeton{background:#fff;border:3px solid var(--nuit);border-radius:14px;padding:8px 10px;margin:6px 0;font-size:1.05rem}
+  .pioche .jeton{font-size:1.35rem;text-align:center;background:var(--jaune)}
+  .rg{display:flex;gap:12px;flex-wrap:wrap}
+  .rg div{flex:1 1 200px;background:#fff;border:4px solid var(--nuit);border-radius:18px;padding:10px;text-align:center}
+  .rg b{font-size:1.5rem;display:block}.rg span{font-size:2.4rem}
+  .confetti{position:fixed;top:-20px;font-size:28px;animation:chute 3s linear forwards;pointer-events:none}
+  @keyframes chute{to{transform:translateY(110vh) rotate(360deg)}}
+  .discret{font-size:.9rem;opacity:.8;text-align:center}
+  @media(max-width:600px){.perso{width:110px}.bulle{font-size:1rem;max-width:200px}h1{font-size:1.7rem}.feux{grid-template-columns:1fr}}
+  @media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<div class="nuage">☁️</div><div class="nuage b">☁️</div>
+<main id="app" aria-live="polite"></main>
+
+<script src="contenu.js"></script>
+<script>
+(function(){
+  const C = window.CONTENU, app = document.getElementById("app");
+  const st = {mode:"grand", voix:true, i:0, boucliers:0, max:0, reponses:[], feu:{pioche:[],ok:0,err:0}};
+
+  /* ---------- Voix (lecture à voix haute pour les petits) ---------- */
+  function dire(t){
+    if(!st.voix || !("speechSynthesis" in window)) return;
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(t); u.lang="fr-FR"; u.rate = st.mode==="petit" ? .85 : 1;
+    speechSynthesis.speak(u);
+  }
+
+  /* ---------- Dessins SVG : personnages dessin animé ---------- */
+  const PERSOS = {
+    lou:    {c:"#ffb866", oreilles:"rond",  lunettes:true},
+    ours:   {c:"#a56a3c", oreilles:"rond"},
+    renard: {c:"#ff8a3d", oreilles:"pointe"},
+    chat:   {c:"#c9c9d6", oreilles:"pointe"},
+    serpent:{c:"#58c76a", oreilles:"aucune"}
+  };
+  function perso(nom, humeur){
+    const p = PERSOS[nom] || PERSOS.lou, c = p.c;
+    const oreilles = p.oreilles==="rond"
+      ? `<circle cx="38" cy="38" r="20" fill="${c}" stroke="#27315a" stroke-width="5"/><circle cx="122" cy="38" r="20" fill="${c}" stroke="#27315a" stroke-width="5"/>`
+      : p.oreilles==="pointe"
+      ? `<polygon points="22,56 34,8 66,38" fill="${c}" stroke="#27315a" stroke-width="5" stroke-linejoin="round"/><polygon points="138,56 126,8 94,38" fill="${c}" stroke="#27315a" stroke-width="5" stroke-linejoin="round"/>` : "";
+    const yeux = humeur==="triste"
+      ? `<ellipse cx="62" cy="76" rx="9" ry="12" fill="#fff" stroke="#27315a" stroke-width="3"/><ellipse cx="98" cy="76" rx="9" ry="12" fill="#fff" stroke="#27315a" stroke-width="3"/><circle cx="62" cy="80" r="5" fill="#27315a"/><circle cx="98" cy="80" r="5" fill="#27315a"/>
+         <path d="M48 62 L72 68 M112 62 L88 68" stroke="#27315a" stroke-width="4" stroke-linecap="round"/>`
+      : humeur==="mechant"
+      ? `<ellipse cx="62" cy="76" rx="9" ry="9" fill="#fff" stroke="#27315a" stroke-width="3"/><ellipse cx="98" cy="76" rx="9" ry="9" fill="#fff" stroke="#27315a" stroke-width="3"/><circle cx="62" cy="77" r="4" fill="#27315a"/><circle cx="98" cy="77" r="4" fill="#27315a"/>
+         <path d="M48 62 L74 72 M112 62 L86 72" stroke="#27315a" stroke-width="5" stroke-linecap="round"/>`
+      : `<ellipse cx="62" cy="76" rx="9" ry="12" fill="#fff" stroke="#27315a" stroke-width="3"/><ellipse cx="98" cy="76" rx="9" ry="12" fill="#fff" stroke="#27315a" stroke-width="3"/><circle cx="64" cy="78" r="5" fill="#27315a"/><circle cx="100" cy="78" r="5" fill="#27315a"/>`;
+    const bouche = humeur==="triste" ? `<path d="M64 116 Q80 104 96 116" fill="none" stroke="#27315a" stroke-width="5" stroke-linecap="round"/>`
+      : humeur==="mechant" ? `<path d="M60 108 Q80 124 100 108 Z" fill="#fff" stroke="#27315a" stroke-width="4" stroke-linejoin="round"/>`
+      : humeur==="fier" ? `<path d="M58 106 Q80 132 102 106 Z" fill="#ff7a8a" stroke="#27315a" stroke-width="4" stroke-linejoin="round"/>`
+      : `<path d="M62 110 Q80 126 98 110" fill="none" stroke="#27315a" stroke-width="5" stroke-linecap="round"/>`;
+    const lunettes = p.lunettes ? `<circle cx="62" cy="76" r="17" fill="none" stroke="#27315a" stroke-width="4"/><circle cx="98" cy="76" r="17" fill="none" stroke="#27315a" stroke-width="4"/><path d="M79 76h2" stroke="#27315a" stroke-width="4"/>` : "";
+    const ecailles = nom==="serpent" ? `<circle cx="50" cy="50" r="6" fill="#3aa14f"/><circle cx="110" cy="50" r="6" fill="#3aa14f"/><circle cx="80" cy="40" r="6" fill="#3aa14f"/>` : "";
+    const larme = humeur==="triste" ? `<path d="M110 92 q6 14 0 18 q-8 -4 0 -18z" fill="#6ec6ff" stroke="#27315a" stroke-width="2"/>` : "";
+    const bouclier = humeur==="fier" ? `<g transform="translate(110 118)"><path d="M0 0 h38 v26 q0 20 -19 28 q-19 -8 -19 -28z" fill="#4aa8ff" stroke="#27315a" stroke-width="4"/><text x="19" y="34" font-size="22" text-anchor="middle">⭐</text></g>` : "";
+    return `<svg viewBox="0 0 160 190" role="img" aria-label="${nom}">
+      ${oreilles}
+      <rect x="40" y="128" width="80" height="54" rx="22" fill="${humeur==="mechant"?"#7a4dd8":"#4aa8ff"}" stroke="#27315a" stroke-width="5"/>
+      <ellipse cx="80" cy="84" rx="52" ry="48" fill="${c}" stroke="#27315a" stroke-width="5"/>
+      ${ecailles}${yeux}${lunettes}${larme}
+      <ellipse cx="80" cy="96" rx="7" ry="5" fill="#27315a"/>
+      ${bouche}${bouclier}</svg>`;
+  }
+
+  const $ = (h)=>{app.innerHTML=h; app.className = st.mode==="petit"?"petit":""; window.scrollTo({top:0,behavior:"smooth"})};
+  const shuffle = a => a.map(x=>[Math.random(),x]).sort((p,q)=>p[0]-q[0]).map(x=>x[1]);
+  const lettres = ["🅰️","🅱️","🅲"];
+
+  /* ---------- Accueil ---------- */
+  function accueil(){
+    $(`<div class="carte">
+        <h1>🛡️ ${C.titre} 🛡️</h1>
+        <div class="scene" style="justify-content:center;gap:30px">
+          <div class="perso">${perso("lou","fier")}</div>
+          <div class="bulle" style="margin-top:20px">Salut ! Je m'appelle <b>Lou</b>. Aide-moi à fabriquer mon super-bouclier !</div>
+        </div>
+        <p class="gros" style="text-align:center">Choisis comment tu veux jouer :</p>
+        <div class="rangee">
+          <button data-m="petit" class="gros">🐣 Petits (4–7 ans)<br><small>images + voix</small></button>
+          <button data-m="grand" class="gros">🦁 Grands (8–12 ans)<br><small>histoires + texte</small></button>
+        </div>
+        <p class="discret">Les histoires sont inventées. Si quelque chose t'arrive vraiment, parle à un adulte de confiance.</p>
+      </div>`);
+    app.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{st.mode=b.dataset.m; st.i=0; st.boucliers=0; st.max=0; st.reponses=[]; histoire();});
+  }
+
+  /* ---------- Une histoire ---------- */
+  function histoire(){
+    const list = C.histoires.filter(h => st.mode==="grand" || h.niveau===1);
+    st.list = st.list && st.list.__m===st.mode ? st.list : Object.assign(list.slice(),{__m:st.mode});
+    if(st.i >= st.list.length) return feu();
+    const h = st.list[st.i], choix = shuffle(h.choix);
+    const tot = st.list.length;
+    $(`<div class="carte">
+        <div class="barre"><b>Histoire ${st.i+1} / ${tot}</b><span class="boucliers" aria-label="boucliers gagnés">${"🛡️".repeat(st.boucliers)||"·"}</span>
+          <button id="v" title="Voix">${st.voix?"🔊":"🔇"}</button></div>
+        <div class="scene"><span class="lieu">${h.lieu}</span>
+          <div class="perso">${perso("lou","triste")}</div>
+          <div class="bulle">${h.parle}</div>
+          <div class="perso ${h.tolerer?"":"mechant"}">${perso(h.perso, h.tolerer?"content":"mechant")}</div>
+        </div>
+        <p class="gros"><b>${h.scene}</b></p>
+        <p class="gros">Que fait Lou ? 🤔</p>
+        <div class="choix">${choix.map((c,k)=>`<button data-k="${k}"><span class="ico">${lettres[k]}</span><span>${c.texte}</span></button>`).join("")}</div>
+        <div id="fb"></div>
+      </div>`);
+    dire(h.lieu+". "+h.scene+" Que fait Lou ?");
+    document.getElementById("v").onclick=e=>{st.voix=!st.voix; e.target.textContent=st.voix?"🔊":"🔇"; speechSynthesis&&speechSynthesis.cancel();};
+    app.querySelectorAll("[data-k]").forEach(b=>b.onclick=()=>repondre(h,choix[b.dataset.k]));
+  }
+  function repondre(h,c){
+    app.querySelectorAll("[data-k]").forEach(b=>b.disabled=true);
+    st.max += 2; st.boucliers += c.score===2?1:0; st.reponses.push(c.score);
+    const emo = c.score===2?"🌟 Super choix !":c.score===1?"👍 Pas mal, on peut mieux faire":"🛑 Attention, on peut faire mieux";
+    const alerte = h.tolerer
+      ? `<div class="alerte">🔎 <b>Taquinerie ou harcèlement ?</b> Ici c'est une <u>taquinerie entre amis</u> : on peut la tolérer si personne n'est blessé. Mais si ça te fait de la peine, dis-le !</div>`
+      : `<div class="alerte">🔎 <b>Ce n'est pas une blague.</b> Test : ${C.critereHarcelement.map(x=>"« "+x+" »").join(" · ")}. Si tu coches un ou plusieurs signes, <b>il faut en parler</b>.</div>`;
+    document.getElementById("fb").innerHTML = `<div class="retour s${c.score}"><b>${emo}</b><br>${c.retour}</div>${alerte}
+      <div class="rangee" style="margin-top:12px"><button id="suite" class="gros">Suite ➜</button></div>`;
+    dire(emo+" "+c.retour);
+    if(c.score===2) pluie("🌟");
+    document.getElementById("suite").onclick=()=>{st.i++; histoire();};
+    document.getElementById("suite").scrollIntoView({behavior:"smooth",block:"center"});
+  }
+
+  /* ---------- Mini-jeu : feu tricolore ---------- */
+  function feu(){
+    st.feu = {pioche:shuffle(C.comportements.slice()), ok:0, err:0, total:C.comportements.length};
+    tourFeu();
+  }
+  function tourFeu(){
+    const f = st.feu;
+    if(!f.pioche.length) return fin();
+    const j = f.pioche[0];
+    $(`<div class="carte">
+        <div class="barre"><h2>🚦 Le feu tricolore</h2><span class="gros">✅ ${f.ok} &nbsp; ❌ ${f.err} &nbsp; (${f.total-f.pioche.length}/${f.total})</span></div>
+        <p class="gros">Je le fais ? 🟢 <b>À adopter</b> &nbsp;ou&nbsp; 🔴 <b>À éviter</b></p>
+        <div class="pioche"><div class="jeton">${j.texte}</div></div>
+        <div class="rangee" style="margin-top:12px">
+          <button data-f="vert"  class="gros" style="background:var(--vert)">🟢 À adopter</button>
+          <button data-f="rouge" class="gros" style="background:var(--rouge)">🔴 À éviter</button>
+        </div><div id="fb"></div></div>`);
+    dire(j.texte);
+    app.querySelectorAll("[data-f]").forEach(b=>b.onclick=()=>{
+      const bon = b.dataset.f===j.feu; bon?f.ok++:f.err++;
+      app.querySelectorAll("[data-f]").forEach(x=>x.disabled=true);
+      document.getElementById("fb").innerHTML=`<div class="retour s${bon?2:0}">${bon?"✅ Bravo !":"❌ Oups ! C'était "+(j.feu==="vert"?"🟢 à adopter":"🔴 à éviter")+"."}</div>`;
+      if(bon) pluie("✨");
+      f.pioche.shift(); setTimeout(tourFeu, 1400);
+    });
+  }
+
+  /* ---------- Fin ---------- */
+  function fin(){
+    const f=st.feu, pts = st.reponses.reduce((a,b)=>a+b,0), total = pts + f.ok*2, maxi = st.max + f.total*2;
+    const pct = Math.round(100*total/maxi);
+    const titre = pct>=80?"🏆 Super-Bouclier Or":pct>=55?"🥈 Bouclier Argent":"🥉 Bouclier Bronze";
+    $(`<div class="carte">
+        <h1>${titre}</h1>
+        <div class="scene" style="justify-content:center"><div class="perso">${perso("lou","fier")}</div>
+          <div class="bulle" style="margin-top:20px">Merci ! Je sais quoi faire maintenant : <b>STOP · MARCHE · PARLE</b> !</div></div>
+        <p class="gros" style="text-align:center">Score : <b>${pct} %</b> — ${st.boucliers} 🛡️ gagnés et ${f.ok}/${f.total} au feu tricolore.</p>
+        <h2>Mes 3 règles d'or</h2>
+        <div class="rg">${C.regles.map(r=>`<div><span>${r.icone}</span><b>${r.titre}</b>${r.texte}</div>`).join("")}</div>
+        <h2>Je peux appeler</h2>
+        <div class="rg">${C.numeros.map(n=>`<div><b style="font-size:2rem">${n.n}</b>${n.t}</div>`).join("")}</div>
+        <div class="rangee" style="margin-top:14px"><button id="re" class="gros">🔁 Rejouer</button></div>
+      </div>`);
+    dire("Bravo ! Stop, marche, parle. Et n'oublie jamais d'en parler à un adulte de confiance.");
+    pluie("🎉"); document.getElementById("re").onclick=()=>{st.list=null; accueil();};
+  }
+
+  function pluie(e){
+    if(matchMedia("(prefers-reduced-motion:reduce)").matches) return;
+    for(let k=0;k<14;k++){const s=document.createElement("span"); s.className="confetti"; s.textContent=e;
+      s.style.left=Math.random()*100+"vw"; s.style.animationDelay=Math.random()*.8+"s"; document.body.appendChild(s); setTimeout(()=>s.remove(),4200);}
+  }
+  accueil();
+})();
+</script>
+</body>
+</html>
