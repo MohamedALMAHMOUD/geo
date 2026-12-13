@@ -144,6 +144,51 @@ window.CONTENU = {
     }
   ],
 
+  /* ---------- « Que dirais-tu ? » : choisir la bonne phrase ----------
+     perso : celui qui parle · parle : sa phrase · choix : 3 réponses (score 2/1/0) */
+  phrases: [
+    { niveau:1, lieu:"Dans la cour", scene:"Max te dit : « Tu es nul, personne ne veut jouer avec toi ! »",
+      parle:"Personne ne veut jouer avec toi !", perso:"ours",
+      choix:[
+        { texte:"« Stop. Ce que tu dis me blesse. »", score:2, retour:"Une phrase courte, calme et claire : c'est la plus forte." },
+        { texte:"« Et toi, tu es encore plus nul ! »", score:0, retour:"Une insulte en retour fait grandir la dispute." },
+        { texte:"« Peut-être que tu as raison… »",      score:0, retour:"Non ! Ce que dit Max est faux. Tu comptes autant que les autres." } ] },
+    { niveau:1, lieu:"En classe", scene:"Rusé répète une rumeur fausse sur toi.",
+      parle:"J'ai entendu que tu as triché !", perso:"renard",
+      choix:[
+        { texte:"« C'est faux. Demande à la maîtresse si tu veux. »", score:2, retour:"Tu dis la vérité sans te mettre en colère." },
+        { texte:"« Je vais raconter pire sur toi ! »",                 score:0, retour:"Se venger, c'est rentrer dans le jeu des rumeurs." },
+        { texte:"« Chut ! Ne dis rien à personne… »",                  score:1, retour:"Tu veux te protéger, mais la rumeur a besoin d'être corrigée : parle à un adulte." } ] },
+    { niveau:2, lieu:"Sur le chat de classe", scene:"Quelqu'un publie une photo moqueuse de toi.",
+      parle:"Trop drôle, regardez ça 😂", perso:"serpent",
+      choix:[
+        { texte:"Capture d'écran, pas de réponse, et j'en parle à un adulte.", score:2, retour:"Garder la preuve et demander de l'aide : le bon réflexe." },
+        { texte:"« Supprime ça ou je te frappe ! »",                          score:0, retour:"Les menaces te mettent en tort. Garde ton calme." },
+        { texte:"Je ris aussi pour faire comme si de rien n'était.",           score:1, retour:"On comprend l'envie, mais cacher sa peine n'arrête pas le problème." } ] }
+  ],
+
+  /* ---------- « Défi du défenseur » : aider un camarade seul ---------- */
+  defis: [
+    { niveau:1, lieu:"Dans la cour", scene:"Noé est seul dans un coin, la tête baissée. Tout le monde l'a laissé de côté.",
+      parle:"Personne ne veut de moi…", perso:"chat",
+      choix:[
+        { texte:"Aller le voir : « Tu veux jouer avec nous ? »", score:2, retour:"Un geste simple peut changer toute sa journée !" },
+        { texte:"Passer sans rien dire",                          score:0, retour:"Ne rien faire, c'est laisser Noé tout seul. Un petit mot suffit." },
+        { texte:"Lui crier de nous rejoindre de loin",            score:1, retour:"Bonne intention ! Mais s'approcher gentiment est encore mieux." } ] },
+    { niveau:1, lieu:"À la cantine", scene:"Des élèves se moquent de Noé. Tu n'es pas d'accord, mais tu as un peu peur.",
+      parle:"Ha ha ! Regardez-le !", perso:"ours",
+      choix:[
+        { texte:"M'asseoir à côté de Noé, et dire : « Arrêtez, ce n'est pas drôle. »", score:2, retour:"Même un seul défenseur rend les autres moins forts." },
+        { texte:"Aller chercher un adulte tout de suite",                              score:2, retour:"Très courageux : ce n'est pas « balancer », c'est protéger." },
+        { texte:"Rire un peu avec eux pour ne pas être embêté",                        score:0, retour:"Rire encourage ceux qui embêtent. Tu peux faire autrement." } ] },
+    { niveau:2, lieu:"Le soir sur le téléphone", scene:"Dans le groupe, tout le monde envoie des messages méchants sur Noé.",
+      parle:"Envoie aussi un message, toi !", perso:"renard",
+      choix:[
+        { texte:"Ne pas participer, écrire à Noé pour le soutenir, et prévenir un adulte", score:2, retour:"Tu es un vrai défenseur ! Un message gentil peut sauver sa soirée." },
+        { texte:"Envoyer un petit message, juste un seul",                                  score:0, retour:"Un seul message fait mal et compte avec les autres." },
+        { texte:"Quitter le groupe sans rien dire",                                         score:1, retour:"Tu te protèges, mais Noé reste seul. Dis-le à un adulte." } ] }
+  ],
+
   /* ---------- Règles d'or (affichées à la fin) ---------- */
   regles: [
     { icone: "✋", titre: "STOP", texte: "Dis non d'une voix calme et ferme." },

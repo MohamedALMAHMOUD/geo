@@ -133,18 +133,24 @@
         </div>
         <p class="discret">Les histoires sont inventées. Si quelque chose t'arrive vraiment, parle à un adulte de confiance.</p>
       </div>`);
-    app.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{st.mode=b.dataset.m; st.i=0; st.boucliers=0; st.max=0; st.reponses=[]; histoire();});
+    app.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{st.mode=b.dataset.m; st.i=0; st.s=0; st.list=null; st.boucliers=0; st.max=0; st.reponses=[]; histoire();});
   }
 
   /* ---------- Une histoire ---------- */
+  const SERIES = [
+    {cle:"histoires", nom:"Histoire",            q:"Que fait Lou ? 🤔"},
+    {cle:"phrases",   nom:"Que dirais-tu ? 💬",  q:"Quelle phrase choisis-tu ? 🤔"},
+    {cle:"defis",     nom:"Défi du défenseur 🦸", q:"Que fais-tu pour aider ? 🤔"}
+  ];
   function histoire(){
-    const list = C.histoires.filter(h => st.mode==="grand" || h.niveau===1);
-    st.list = st.list && st.list.__m===st.mode ? st.list : Object.assign(list.slice(),{__m:st.mode});
-    if(st.i >= st.list.length) return feu();
+    const S = SERIES[st.s||0];
+    if(!st.list || st.list.__k!==S.cle+st.mode)
+      st.list = Object.assign((C[S.cle]||[]).filter(h => st.mode==="grand" || h.niveau===1),{__k:S.cle+st.mode});
+    if(st.i >= st.list.length){ st.s=(st.s||0)+1; st.i=0; st.list=null; return st.s>=SERIES.length ? feu() : intro(); }
     const h = st.list[st.i], choix = shuffle(h.choix);
     const tot = st.list.length;
     $(`<div class="carte">
-        <div class="barre"><b>Histoire ${st.i+1} / ${tot}</b><span class="boucliers" aria-label="boucliers gagnés">${"🛡️".repeat(st.boucliers)||"·"}</span>
+        <div class="barre"><b>${S.nom} ${st.i+1} / ${tot}</b><span class="boucliers" aria-label="boucliers gagnés">${"🛡️".repeat(st.boucliers)||"·"}</span>
           <button id="v" title="Voix">${st.voix?"🔊":"🔇"}</button></div>
         <div class="scene"><span class="lieu">${h.lieu}</span>
           <div class="perso">${perso("lou","triste")}</div>
@@ -152,19 +158,27 @@
           <div class="perso ${h.tolerer?"":"mechant"}">${perso(h.perso, h.tolerer?"content":"mechant")}</div>
         </div>
         <p class="gros"><b>${h.scene}</b></p>
-        <p class="gros">Que fait Lou ? 🤔</p>
+        <p class="gros">${S.q}</p>
         <div class="choix">${choix.map((c,k)=>`<button data-k="${k}"><span class="ico">${lettres[k]}</span><span>${c.texte}</span></button>`).join("")}</div>
         <div id="fb"></div>
       </div>`);
-    dire(h.lieu+". "+h.scene+" Que fait Lou ?");
+    dire(h.lieu+". "+h.scene+" "+S.q.replace(/[^\p{L}\s?]/gu,""));
     document.getElementById("v").onclick=e=>{st.voix=!st.voix; e.target.textContent=st.voix?"🔊":"🔇"; speechSynthesis&&speechSynthesis.cancel();};
     app.querySelectorAll("[data-k]").forEach(b=>b.onclick=()=>repondre(h,choix[b.dataset.k]));
+  }
+  function intro(){
+    const S = SERIES[st.s];
+    const txt = st.s===1 ? "Nouveau jeu : « Que dirais-tu ? ». Choisis la bonne phrase à répondre !" : "Nouveau défi : deviens un défenseur et aide ton camarade !";
+    $(`<div class="carte"><h1>${S.nom}</h1>
+      <div class="scene" style="justify-content:center"><div class="perso">${perso("lou","fier")}</div><div class="bulle" style="margin-top:20px">${txt}</div></div>
+      <div class="rangee" style="margin-top:14px"><button id="go" class="gros">C'est parti ➜</button></div></div>`);
+    dire(txt); document.getElementById("go").onclick=histoire;
   }
   function repondre(h,c){
     app.querySelectorAll("[data-k]").forEach(b=>b.disabled=true);
     st.max += 2; st.boucliers += c.score===2?1:0; st.reponses.push(c.score);
     const emo = c.score===2?"🌟 Super choix !":c.score===1?"👍 Pas mal, on peut mieux faire":"🛑 Attention, on peut faire mieux";
-    const alerte = h.tolerer
+    const alerte = SERIES[st.s].cle!=="histoires" ? "" : h.tolerer
       ? `<div class="alerte">🔎 <b>Taquinerie ou harcèlement ?</b> Ici c'est une <u>taquinerie entre amis</u> : on peut la tolérer si personne n'est blessé. Mais si ça te fait de la peine, dis-le !</div>`
       : `<div class="alerte">🔎 <b>Ce n'est pas une blague.</b> Test : ${C.critereHarcelement.map(x=>"« "+x+" »").join(" · ")}. Si tu coches un ou plusieurs signes, <b>il faut en parler</b>.</div>`;
     document.getElementById("fb").innerHTML = `<div class="retour s${c.score}"><b>${emo}</b><br>${c.retour}</div>${alerte}
@@ -219,7 +233,7 @@
         <div class="rangee" style="margin-top:14px"><button id="re" class="gros">🔁 Rejouer</button></div>
       </div>`);
     dire("Bravo ! Stop, marche, parle. Et n'oublie jamais d'en parler à un adulte de confiance.");
-    pluie("🎉"); document.getElementById("re").onclick=()=>{st.list=null; accueil();};
+    pluie("🎉"); document.getElementById("re").onclick=()=>{st.list=null; st.s=0; accueil();};
   }
 
   function pluie(e){
